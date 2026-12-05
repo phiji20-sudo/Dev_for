@@ -1318,7 +1318,14 @@ heroUploadInput.addEventListener('change', async (event) => {
 
 viewGalleryBtn.addEventListener('click', () => openGalleryPopup(0));
 galleryAddInput.addEventListener('change', async (event) => {
+  const targetIndex = Number(currentGalleryTarget);
   const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith('image/'));
+  if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > 2) {
+    event.target.value = '';
+    alert('Choose a gallery before adding photos.');
+    return;
+  }
+
   if (!files.length) {
     event.target.value = '';
     return;
@@ -1330,7 +1337,7 @@ galleryAddInput.addEventListener('change', async (event) => {
       try {
         const form = new FormData();
         form.append('file', file);
-        form.append('index', String(currentGalleryTarget));
+        form.append('index', String(targetIndex));
 
         const res = await fetch('/api/upload', {
           method: 'POST',
@@ -1340,7 +1347,7 @@ galleryAddInput.addEventListener('change', async (event) => {
         if (!res.ok) throw new Error('Upload failed');
         const j = await res.json();
         if (j && j.url) {
-          addGalleryImages(currentGalleryTarget, [j.url]);
+          addGalleryImages(targetIndex, [j.url]);
         }
       } catch (err) {
         console.error('Server upload failed; image not saved to shared storage.', err);
@@ -1354,7 +1361,7 @@ galleryAddInput.addEventListener('change', async (event) => {
     for (const file of files) {
       const reader = new FileReader();
       reader.onload = () => {
-        addGalleryImages(currentGalleryTarget, [reader.result]);
+        addGalleryImages(targetIndex, [reader.result]);
       };
       reader.readAsDataURL(file);
     }

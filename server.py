@@ -379,7 +379,13 @@ def upload():
     if 'file' not in request.files:
         return jsonify({'error': 'no file'}), 400
     file = request.files['file']
-    index = int(request.form.get('index', 0))
+    try:
+        index = int(request.form.get('index', ''))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Choose a valid gallery.'}), 400
+    if index not in (0, 1, 2):
+        return jsonify({'error': 'Choose a valid gallery.'}), 400
+
     filename = secure_filename(file.filename or 'upload')
     url = store_uploaded_file(
         file, f'gallery/{index}', filename, UPLOAD_DIR, '/uploads/'
@@ -389,7 +395,7 @@ def upload():
     STATE['galleryState'][str(index)].append(url)
     save_state()
 
-    return jsonify({'ok': True, 'url': url})
+    return jsonify({'ok': True, 'url': url, 'index': index})
 
 
 @app.route('/api/upload/hero', methods=['POST'])
