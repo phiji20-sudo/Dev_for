@@ -3,8 +3,11 @@ from werkzeug.utils import secure_filename
 import os
 import json
 import uuid
+import re
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 app = Flask(__name__, static_folder='.', static_url_path='', template_folder='.')
 app.config['MAX_CONTENT_LENGTH'] = 33 * 1024 * 1024
@@ -19,6 +22,28 @@ MUSIC_UPLOAD_DIR = os.path.join(WRITABLE_DIR, 'music', 'uploads')
 FLOWER_UPLOAD_DIR = os.path.join(UPLOAD_DIR, 'flowers')
 DATA_DIR = os.path.join(WRITABLE_DIR, 'data')
 STATE_FILE = os.path.join(DATA_DIR, 'state.json')
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
+SUPABASE_SECRET_KEY = (
+    os.environ.get('SUPABASE_SECRET_KEY')
+    or os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+    or ''
+).strip()
+SUPABASE_BUCKET = 'site-assets'
+if not SUPABASE_URL:
+    config_path = os.path.join(BASE_DIR, 'config.js')
+    try:
+        with open(config_path, 'r', encoding='utf-8') as config_file:
+            config_text = config_file.read()
+        url_match = re.search(r"SUPABASE_URL\s*:\s*['\"]([^'\"]+)['\"]", config_text)
+        if url_match and not url_match.group(1).startswith('https://your-project.'):
+            SUPABASE_URL = url_match.group(1).rstrip('/')
+    except OSError:
+        pass
+SUPABASE_ENABLED = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
+SUPABASE_STORAGE_PUBLIC_PREFIX = (
+    f'{SUPABASE_URL}/storage/v1/object/public/{SUPABASE_BUCKET}/'
+    if SUPABASE_URL else ''
+)
 ALLOWED_MUSIC_EXTENSIONS = {'.mp3', '.wav', '.ogg', '.m4a', '.aac'}
 ALLOWED_FLOWER_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
 AUDIO_MIME_TYPES = {
@@ -32,6 +57,97 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(MUSIC_UPLOAD_DIR, exist_ok=True)
 os.makedirs(FLOWER_UPLOAD_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
+
+
+class SupabaseUnavailable(Exception):
+    pass
+
+
+def supabase_request(path, method='GET', payload=None, content_type='application/json', extra_headers=None):
+    if not SUPABASE_ENABLED:
+        raise SupabaseUnavailable('Supabase server credentials are not configured.')
+
+    url = f'{SUPABASE_URL}{path}'
+    headers = {'apikey': SUPABASE_SECRET_KEY}
+    if extra_headers:
+        headers.update(extra_headers)
+    body = payload
+    if isinstance(payload, (dict, list)):
+        body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        headers['Content-Type'] = content_type
+    elif payload is not None:
+        headers['Content-Type'] = content_type
+
+    request_object = Request(url, data=body, headers=headers, method=method)
+    try:
+        with urlopen(request_object, timeout=20) as response:
+            response_body = response.read()
+        if not response_body:
+            return None
+        if content_type == 'application/json':
+            return json.loads(response_body.decode('utf-8'))
+        return response_body
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        app.logger.error('Supabase request failed: %s', error)
+        raise SupabaseUnavailable('Supabase storage is temporarily unavailable.') from error
+
+
+def is_supabase_asset(url, folder=None):
+    if not isinstance(url, str) or not SUPABASE_STORAGE_PUBLIC_PREFIX:
+        return False
+    if not url.startswith(SUPABASE_STORAGE_PUBLIC_PREFIX):
+        return False
+    object_path = url[len(SUPABASE_STORAGE_PUBLIC_PREFIX):]
+    return bool(object_path and (folder is None or object_path.startswith(f'{folder}/')))
+
+
+def store_uploaded_file(file, category, filename, local_directory, local_url_prefix):
+    safe_name = secure_filename(filename or 'upload')
+    if not safe_name:
+        safe_name = 'upload'
+
+    if SUPABASE_ENABLED:
+        object_path = f'{category}/{uuid.uuid4().hex}-{safe_name}'
+        encoded_path = quote(object_path, safe='/')
+        content_type = file.mimetype or 'application/octet-stream'
+        supabase_request(
+            f'/storage/v1/object/{SUPABASE_BUCKET}/{encoded_path}',
+            method='POST',
+            payload=file.read(),
+            content_type=content_type,
+            extra_headers={'x-upsert': 'false'},
+        )
+        return f'{SUPABASE_STORAGE_PUBLIC_PREFIX}{encoded_path}'
+
+    save_name = safe_name
+    base, extension = os.path.splitext(save_name)
+    counter = 1
+    while os.path.exists(os.path.join(local_directory, save_name)):
+        save_name = f'{base}-{counter}{extension}'
+        counter += 1
+    file.save(os.path.join(local_directory, save_name))
+    return f'{local_url_prefix}{save_name}'
+
+
+def delete_stored_file(url, local_directory, local_url_prefix):
+    if is_supabase_asset(url):
+        object_path = url[len(SUPABASE_STORAGE_PUBLIC_PREFIX):]
+        supabase_request(
+            f'/storage/v1/object/{SUPABASE_BUCKET}',
+            method='DELETE',
+            payload={'prefixes': [object_path]},
+        )
+        return
+
+    if isinstance(url, str) and url.startswith(local_url_prefix):
+        filename = url[len(local_url_prefix):]
+        if filename and filename == os.path.basename(filename):
+            path = os.path.join(local_directory, filename)
+            if os.path.isfile(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    app.logger.warning('Unable to delete uploaded file: %s', path)
 
 DEFAULT_STATE = {
     'galleryState': {'0': [], '1': [], '2': []},
@@ -81,7 +197,9 @@ def normalize_state(state):
 
     state['galleryState'] = gallery
     hero_image = state.get('heroImage')
-    if isinstance(hero_image, str) and hero_image.startswith('/uploads/'):
+    if is_supabase_asset(hero_image, 'hero'):
+        state['heroImage'] = hero_image
+    elif isinstance(hero_image, str) and hero_image.startswith('/uploads/'):
         hero_filename = hero_image[len('/uploads/'):]
         if (
             hero_filename == os.path.basename(hero_filename)
@@ -105,7 +223,11 @@ def normalize_state(state):
         src = track.get('src')
         if not isinstance(title, str) or not isinstance(src, str):
             continue
-        if not src.startswith('/music/uploads/') or os.path.splitext(src)[1].lower() not in ALLOWED_MUSIC_EXTENSIONS:
+        valid_local_track = src.startswith('/music/uploads/')
+        valid_remote_track = is_supabase_asset(src, 'music')
+        if not (valid_local_track or valid_remote_track):
+            continue
+        if os.path.splitext(urlsplit(src).path)[1].lower() not in ALLOWED_MUSIC_EXTENSIONS:
             continue
         valid_music_tracks.append({'title': title[:120], 'src': src})
 
@@ -134,9 +256,12 @@ def normalize_state(state):
     state['flowerImages'] = [
         image for image in flower_images
         if isinstance(image, str)
-        and image.startswith('/uploads/flowers/')
-        and os.path.splitext(image)[1].lower() in ALLOWED_FLOWER_IMAGE_EXTENSIONS
-        and image[len('/uploads/flowers/'):] == os.path.basename(image)
+        and (
+            (image.startswith('/uploads/flowers/')
+             and image[len('/uploads/flowers/'):] == os.path.basename(image))
+            or is_supabase_asset(image, 'flowers')
+        )
+        and os.path.splitext(urlsplit(image).path)[1].lower() in ALLOWED_FLOWER_IMAGE_EXTENSIONS
     ]
 
     flower_link = state.get('flowerLink')
@@ -144,7 +269,7 @@ def normalize_state(state):
     return state
 
 
-def load_state():
+def load_local_state():
     legacy_state_file = os.path.join(BASE_DIR, 'data_state.json')
     if os.path.exists(STATE_FILE):
         try:
@@ -168,12 +293,52 @@ def load_state():
     return DEFAULT_STATE.copy()
 
 
-STATE = load_state()
+def load_supabase_state():
+    rows = supabase_request('/rest/v1/site_state?id=eq.main&select=state')
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0].get('state'), dict):
+        raise SupabaseUnavailable('The site_state row is missing in Supabase.')
+    return normalize_state(rows[0]['state'])
+
+
+STATE = load_local_state()
+
+
+@app.before_request
+def refresh_shared_state():
+    if not SUPABASE_ENABLED:
+        return None
+    if not (request.path in ('/', '/index.html') or request.path.startswith('/api/')):
+        return None
+
+    try:
+        latest_state = load_supabase_state()
+    except SupabaseUnavailable:
+        app.logger.exception('Could not load persistent site state from Supabase.')
+        if request.path.startswith('/api/'):
+            return jsonify({'error': 'Shared storage is unavailable. Check the Supabase setup.'}), 503
+        return None
+
+    STATE.clear()
+    STATE.update(latest_state)
+    return None
 
 
 def save_state():
+    normalize_state(STATE)
+    if SUPABASE_ENABLED:
+        supabase_request(
+            '/rest/v1/site_state?on_conflict=id',
+            method='POST',
+            payload={
+                'id': 'main',
+                'state': STATE,
+                'updated_at': datetime.now(timezone.utc).isoformat(),
+            },
+            extra_headers={'Prefer': 'resolution=merge-duplicates,return=minimal'},
+        )
+        return
+
     try:
-        normalize_state(STATE)
         with open(STATE_FILE, 'w', encoding='utf-8') as f:
             json.dump(STATE, f, ensure_ascii=False, indent=2)
     except Exception as e:
@@ -185,7 +350,9 @@ def save_state():
 def index():
     hero_image = None
     saved_hero = STATE.get('heroImage')
-    if isinstance(saved_hero, str) and saved_hero.startswith('/uploads/'):
+    if is_supabase_asset(saved_hero, 'hero'):
+        hero_image = saved_hero
+    elif isinstance(saved_hero, str) and saved_hero.startswith('/uploads/'):
         filename = saved_hero[len('/uploads/'):]
         if filename == os.path.basename(filename) and os.path.isfile(os.path.join(UPLOAD_DIR, filename)):
             hero_image = saved_hero
@@ -213,17 +380,10 @@ def upload():
         return jsonify({'error': 'no file'}), 400
     file = request.files['file']
     index = int(request.form.get('index', 0))
-    filename = secure_filename(file.filename)
-    save_name = filename
-    base, ext = os.path.splitext(save_name)
-    counter = 1
-    while os.path.exists(os.path.join(UPLOAD_DIR, save_name)):
-        save_name = f"{base}-{counter}{ext}"
-        counter += 1
-
-    path = os.path.join(UPLOAD_DIR, save_name)
-    file.save(path)
-    url = f"/uploads/{save_name}"
+    filename = secure_filename(file.filename or 'upload')
+    url = store_uploaded_file(
+        file, f'gallery/{index}', filename, UPLOAD_DIR, '/uploads/'
+    )
 
     STATE['galleryState'].setdefault(str(index), [])
     STATE['galleryState'][str(index)].append(url)
@@ -238,17 +398,8 @@ def upload_hero():
         return jsonify({'error': 'no file'}), 400
 
     file = request.files['file']
-    filename = secure_filename(file.filename)
-    save_name = filename
-    base, ext = os.path.splitext(save_name)
-    counter = 1
-    while os.path.exists(os.path.join(UPLOAD_DIR, save_name)):
-        save_name = f"{base}-{counter}{ext}"
-        counter += 1
-
-    path = os.path.join(UPLOAD_DIR, save_name)
-    file.save(path)
-    url = f"/uploads/{save_name}"
+    filename = secure_filename(file.filename or 'hero-image')
+    url = store_uploaded_file(file, 'hero', filename, UPLOAD_DIR, '/uploads/')
     STATE['heroImage'] = url
     save_state()
 
@@ -266,17 +417,12 @@ def upload_music():
     if not filename or extension not in ALLOWED_MUSIC_EXTENSIONS:
         return jsonify({'error': 'Choose an MP3, WAV, OGG, M4A, or AAC audio file.'}), 400
 
-    save_name = filename
-    base, ext = os.path.splitext(save_name)
-    counter = 1
-    while os.path.exists(os.path.join(MUSIC_UPLOAD_DIR, save_name)):
-        save_name = f'{base}-{counter}{ext}'
-        counter += 1
-
-    file.save(os.path.join(MUSIC_UPLOAD_DIR, save_name))
+    track_url = store_uploaded_file(
+        file, 'music', filename, MUSIC_UPLOAD_DIR, '/music/uploads/'
+    )
     track = {
-        'title': os.path.splitext(save_name)[0].replace('_', ' ')[:120],
-        'src': f'/music/uploads/{save_name}',
+        'title': os.path.splitext(filename)[0].replace('_', ' ')[:120],
+        'src': track_url,
     }
     STATE.setdefault('musicTracks', []).append(track)
     save_state()
@@ -354,20 +500,15 @@ def upload_flower_image():
     if not filename or extension not in ALLOWED_FLOWER_IMAGE_EXTENSIONS:
         return jsonify({'error': 'Choose a JPG, PNG, WEBP, or GIF image.'}), 400
 
-    base, ext = os.path.splitext(filename)
-    save_name = filename
-    counter = 1
-    while os.path.exists(os.path.join(FLOWER_UPLOAD_DIR, save_name)):
-        save_name = f'{base}-{counter}{ext}'
-        counter += 1
-
-    path = os.path.join(FLOWER_UPLOAD_DIR, save_name)
-    file.save(path)
-    if os.path.getsize(path) > 10 * 1024 * 1024:
-        os.remove(path)
+    file.stream.seek(0, os.SEEK_END)
+    file_size = file.stream.tell()
+    file.stream.seek(0)
+    if file_size > 10 * 1024 * 1024:
         return jsonify({'error': 'Flower images must be 10 MB or smaller.'}), 413
 
-    image_url = f'/uploads/flowers/{save_name}'
+    image_url = store_uploaded_file(
+        file, 'flowers', filename, FLOWER_UPLOAD_DIR, '/uploads/flowers/'
+    )
     if not isinstance(STATE.get('flowerImages'), list):
         STATE['flowerImages'] = []
     STATE['flowerImages'].append(image_url)
@@ -380,22 +521,19 @@ def remove_flower_image():
     data = request.get_json(silent=True) or {}
     image_url = data.get('image')
     prefix = '/uploads/flowers/'
-    if not isinstance(image_url, str) or not image_url.startswith(prefix):
+    is_local_image = isinstance(image_url, str) and image_url.startswith(prefix)
+    is_remote_image = is_supabase_asset(image_url, 'flowers')
+    if not (is_local_image or is_remote_image):
         return jsonify({'error': 'Choose a saved flower photo to delete.'}), 400
 
-    filename = image_url[len(prefix):]
-    if not filename or filename != os.path.basename(filename):
+    filename = image_url[len(prefix):] if is_local_image else ''
+    if is_local_image and (not filename or filename != os.path.basename(filename)):
         return jsonify({'error': 'Invalid flower photo path.'}), 400
 
     flower_images = STATE.get('flowerImages', [])
     if image_url in flower_images:
         STATE['flowerImages'] = [image for image in flower_images if image != image_url]
-        path = os.path.join(FLOWER_UPLOAD_DIR, filename)
-        if os.path.isfile(path):
-            try:
-                os.remove(path)
-            except OSError:
-                app.logger.warning('Unable to delete flower photo: %s', path)
+        delete_stored_file(image_url, FLOWER_UPLOAD_DIR, prefix)
         save_state()
 
     return jsonify({'ok': True, 'flowerImages': STATE.get('flowerImages', [])})
@@ -426,14 +564,7 @@ def remove_image():
         return jsonify({'ok': True, 'removed': False}), 200
 
     STATE['galleryState'][target_index].remove(url)
-    if url.startswith('/uploads/'):
-        filename = url[len('/uploads/'):]
-        upload_path = os.path.join(UPLOAD_DIR, filename)
-        if os.path.exists(upload_path):
-            try:
-                os.remove(upload_path)
-            except OSError:
-                app.logger.warning('Unable to delete uploaded file: %s', upload_path)
+    delete_stored_file(url, UPLOAD_DIR, '/uploads/')
 
     save_state()
     return jsonify({'ok': True})
@@ -456,6 +587,11 @@ def uploaded_file(filename):
 @app.errorhandler(413)
 def request_too_large(_error):
     return jsonify({'error': 'Uploads must be 32 MB or smaller.'}), 413
+
+
+@app.errorhandler(SupabaseUnavailable)
+def supabase_unavailable(_error):
+    return jsonify({'error': 'Shared storage is unavailable. Check the Supabase setup.'}), 503
 
 
 if __name__ == '__main__':

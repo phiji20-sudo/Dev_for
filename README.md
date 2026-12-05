@@ -51,3 +51,11 @@ Troubleshooting
 
 - If uploads appear in one device but not another, confirm you're using the server URL (ngrok or LAN IP) and not a static file server.
 - Check the browser console for failed `fetch` calls (CORS or network errors). The Flask app serves files from the same origin so when using the ngrok/LAN URL it should match.
+
+Persistent storage on Vercel
+
+- Supabase is the PostgreSQL database and object storage used by the deployed app.
+- Run `supabase_persistence.sql` in Supabase Dashboard > SQL Editor.
+- In Vercel Project Settings > Environment Variables, add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` for Production, then redeploy. The secret key must stay in Vercel and must not be committed or placed in browser code.
+- For local use to share the same data, set those environment variables before starting `python server.py`. Without them, local development continues to use `data/state.json` and local upload folders.
+- Data previously saved only in browser `localStorage` or local upload folders is not copied automatically; it must be migrated or uploaded again.
