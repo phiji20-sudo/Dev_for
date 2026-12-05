@@ -5,6 +5,7 @@ create table if not exists public.site_state (
   id text primary key check (id = 'main'),
   state jsonb not null default '{
     "galleryState": {"0": [], "1": [], "2": []},
+    "galleryVideos": {"0": [], "1": [], "2": []},
     "heroImage": null,
     "musicTracks": [],
     "notes": [],

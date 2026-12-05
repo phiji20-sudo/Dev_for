@@ -1,6 +1,7 @@
 const revealBtn = document.querySelector('.reveal-btn');
 const imageModal = document.getElementById('imageModal');
 const modalImage = document.getElementById('modalImage');
+const modalVideo = document.getElementById('modalVideo');
 const modalFrame = document.getElementById('modalFrame');
 const modalCaption = imageModal.querySelector('.modal-caption');
 const imageModalClose = imageModal.querySelector('.modal-close');
@@ -9,11 +10,16 @@ const heroUploadBtn = document.getElementById('heroUploadBtn');
 const heroUploadInput = document.getElementById('heroUploadInput');
 const heroPhoto = document.getElementById('heroPhoto');
 const viewGalleryBtn = document.getElementById('viewGalleryBtn');
+const viewVideosBtn = document.getElementById('viewVideosBtn');
 const galleryAddInput = document.getElementById('galleryAddInput');
+const galleryVideoAddInput = document.getElementById('galleryVideoAddInput');
 const galleryPopup = document.getElementById('galleryPopup');
 const galleryPopupClose = galleryPopup.querySelector('.modal-close');
 const popupGrid = document.getElementById('popupGrid');
 const popupDetail = document.getElementById('popupDetail');
+const galleryPopupModeTitle = document.getElementById('galleryPopupModeTitle');
+const galleryPopupModeNote = document.getElementById('galleryPopupModeNote');
+const galleryVideoStatus = document.getElementById('galleryVideoStatus');
 const playPauseBtn = document.getElementById('playPauseBtn');
 const prevTrackBtn = document.getElementById('prevTrackBtn');
 const nextTrackBtn = document.getElementById('nextTrackBtn');
@@ -44,6 +50,7 @@ const flowerNoteInput = document.getElementById('flowerNoteInput');
 const flowerStatus = document.getElementById('flowerStatus');
 const flowerDisplay = document.getElementById('flowerDisplay');
 const galleryStateKey = 'savedGalleryImages';
+const galleryVideoStateKey = 'savedGalleryVideos';
 const deletedGalleryKey = 'deletedGalleryUrls';
 const localNotesKey = 'herStoryNotes';
 const localFlowerImagesKey = 'herStoryFlowerImages';
@@ -57,8 +64,18 @@ const galleryContainerDefaultImages = [
   'images/matcha.jpg',
   'images/cats.jpg',
 ];
+const MAX_GALLERY_VIDEO_SIZE = 32 * 1024 * 1024;
+const GALLERY_VIDEO_MIME_TYPES = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/x-m4v',
+};
 let currentGalleryTarget = 0;
 let activePopupContainer = 0;
+let activeGalleryMediaType = 'photos';
+let galleryVideoState = { 0: [], 1: [], 2: [] };
+let galleryVideoUploadInProgress = false;
 let serverAvailable = false;
 let notesState = [];
 let flowerImageUrls = [];
@@ -184,6 +201,11 @@ document.addEventListener('keydown', (event) => {
 });
 
 function openModal(imageUrl, caption = 'Click outside or press close to return.', embedUrl = '') {
+  imageModal.classList.remove('video-modal');
+  modalVideo.pause();
+  modalVideo.removeAttribute('src');
+  modalVideo.load();
+  modalVideo.hidden = true;
   modalImage.hidden = !imageUrl;
   modalFrame.hidden = !embedUrl;
   modalCaption.textContent = caption;
@@ -201,19 +223,52 @@ function openModal(imageUrl, caption = 'Click outside or press close to return.'
   syncPageScrollLock();
 }
 
+function openVideoModal(videoUrl, caption) {
+  modalImage.removeAttribute('src');
+  modalImage.hidden = true;
+  modalFrame.removeAttribute('src');
+  modalFrame.hidden = true;
+  modalVideo.src = videoUrl;
+  modalVideo.hidden = false;
+  modalVideo.controls = true;
+  modalVideo.autoplay = true;
+  modalVideo.playsInline = true;
+  modalCaption.textContent = caption;
+  imageModal.classList.add('video-modal', 'active');
+  syncPageScrollLock();
+
+  const playback = modalVideo.play();
+  if (playback && typeof playback.catch === 'function') {
+    playback.catch(() => {
+      modalCaption.textContent = `${caption} Click play to start the video.`;
+    });
+  }
+}
+
 function closeModal() {
   imageModal.classList.remove('active');
+  imageModal.classList.remove('video-modal');
+  modalVideo.pause();
+  modalVideo.removeAttribute('src');
+  modalVideo.load();
+  modalVideo.hidden = true;
   modalFrame.removeAttribute('src');
   syncPageScrollLock();
 }
 
-function openGalleryPopup(containerIndex = 0) {
+function openGalleryPopup(containerIndex = 0, mediaType = 'photos') {
   if (typeof containerIndex !== 'number' || Number.isNaN(containerIndex)) {
     containerIndex = 0;
   }
 
   activePopupContainer = containerIndex;
   currentGalleryTarget = containerIndex;
+  activeGalleryMediaType = mediaType === 'videos' ? 'videos' : 'photos';
+  galleryPopupModeTitle.textContent = activeGalleryMediaType === 'videos' ? 'Your Videos' : 'Your Gallery';
+  galleryPopupModeNote.textContent = activeGalleryMediaType === 'videos'
+    ? 'Select an album below to view or add videos. Videos are saved only in the album you choose.'
+    : 'Select an album below to view or add its photos.';
+  setGalleryVideoStatus('');
   galleryPopup.classList.add('active');
   syncPageScrollLock();
   refreshPopupGrid();
@@ -231,6 +286,25 @@ function saveGalleryImages() {
 
 function saveDeletedGalleryUrls() {
   localStorage.setItem(deletedGalleryKey, JSON.stringify(Array.from(deletedGalleryUrls)));
+}
+
+function saveGalleryVideos() {
+  const saved = { 0: [], 1: [], 2: [] };
+  for (let index = 0; index < 3; index += 1) {
+    saved[index] = (Array.isArray(galleryVideoState[index]) ? galleryVideoState[index] : [])
+      .filter((url) => typeof url === 'string' && !url.startsWith('blob:'));
+  }
+  try {
+    localStorage.setItem(galleryVideoStateKey, JSON.stringify(saved));
+  } catch {
+    // Shared server storage remains the source of truth when local storage is full.
+  }
+}
+
+function setGalleryVideoStatus(message, state = '') {
+  galleryVideoStatus.textContent = message;
+  galleryVideoStatus.dataset.state = state;
+  galleryVideoStatus.hidden = !message;
 }
 
 function loadDeletedGalleryUrls() {
@@ -288,6 +362,47 @@ function getLocalGalleryState() {
     });
   } catch {
     return { 0: [], 1: [], 2: [] };
+  }
+}
+
+function sanitizeGalleryVideoState(state) {
+  const clean = { 0: [], 1: [], 2: [] };
+  for (let index = 0; index < 3; index += 1) {
+    const items = Array.isArray(state?.[index])
+      ? state[index]
+      : Array.isArray(state?.[String(index)])
+        ? state[String(index)]
+        : [];
+    clean[index] = items.filter((url) => typeof url === 'string' && url.trim()).map((url) => url.trim());
+  }
+  return clean;
+}
+
+function getLocalGalleryVideoState() {
+  try {
+    return sanitizeGalleryVideoState(JSON.parse(localStorage.getItem(galleryVideoStateKey) || '{}'));
+  } catch {
+    return { 0: [], 1: [], 2: [] };
+  }
+}
+
+function mergeGalleryVideoState(serverState, localState) {
+  const serverVideos = sanitizeGalleryVideoState(serverState);
+  const localVideos = sanitizeGalleryVideoState(localState);
+  const merged = { 0: [], 1: [], 2: [] };
+  for (let index = 0; index < 3; index += 1) {
+    const visitOnlyVideos = localVideos[index].filter((url) => url.startsWith('blob:'));
+    merged[index] = serverVideos[index].concat(visitOnlyVideos.filter((url) => !serverVideos[index].includes(url)));
+  }
+  return merged;
+}
+
+function setGalleryVideoState(state) {
+  galleryVideoState = sanitizeGalleryVideoState(state);
+  saveGalleryVideos();
+  if (galleryPopup.classList.contains('active') && activeGalleryMediaType === 'videos') {
+    refreshPopupGrid();
+    refreshPopupDetail();
   }
 }
 
@@ -389,6 +504,7 @@ async function refreshGalleryStateFromServer() {
 
 function loadSavedGalleryImages() {
   galleryState = applyDeletionFilter(getLocalGalleryState());
+  galleryVideoState = getLocalGalleryVideoState();
   refreshGalleryGrid();
   refreshPopupGrid();
 }
@@ -516,6 +632,38 @@ async function removeGalleryImage(containerIndex, imageIndex) {
   removeLocally();
 }
 
+async function removeGalleryVideo(containerIndex, videoIndex) {
+  const albumVideos = Array.isArray(galleryVideoState[containerIndex]) ? galleryVideoState[containerIndex] : [];
+  const videoUrl = albumVideos[videoIndex];
+  if (!videoUrl) return;
+
+  try {
+    if (videoUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(videoUrl);
+      galleryVideoState[containerIndex] = albumVideos.filter((_, index) => index !== videoIndex);
+      setGalleryVideoState(galleryVideoState);
+    } else if (await ensureSharedServer()) {
+      const response = await fetch('/api/remove-gallery-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ index: containerIndex, url: videoUrl }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The video could not be removed.');
+      setGalleryVideoState(result.galleryVideos || {
+        ...galleryVideoState,
+        [containerIndex]: albumVideos.filter((_, index) => index !== videoIndex),
+      });
+    } else {
+      throw new Error('Connect to the shared server to remove this saved video.');
+    }
+    setGalleryVideoStatus('Video removed from this album.');
+  } catch (error) {
+    console.error('Gallery video delete failed:', error);
+    setGalleryVideoStatus(error.message || 'The video could not be removed. Please try again.', 'error');
+  }
+}
+
 
 function refreshGalleryGrid() {
   galleryGrid.innerHTML = '';
@@ -577,6 +725,16 @@ function refreshPopupGrid() {
   }
 }
 
+function getActiveGalleryItems(index) {
+  const state = activeGalleryMediaType === 'videos' ? galleryVideoState : galleryState;
+  return Array.isArray(state[index]) ? state[index] : [];
+}
+
+function getActiveMediaCountLabel(count) {
+  const noun = activeGalleryMediaType === 'videos' ? 'video' : 'photo';
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 function createPopupTabCard(index) {
   const card = document.createElement('button');
   card.type = 'button';
@@ -586,20 +744,42 @@ function createPopupTabCard(index) {
     card.classList.add('selected-popup-tab');
   }
 
-  const images = Array.isArray(galleryState[index]) ? galleryState[index] : [];
-  const previewUrl = images.length > 0 ? images[0] : galleryContainerDefaultImages[index];
-  if (previewUrl) {
+  const items = getActiveGalleryItems(index);
+  if (activeGalleryMediaType === 'videos') {
     const preview = document.createElement('div');
-    preview.className = 'popup-tab-preview';
-    preview.style.backgroundImage = `url(${previewUrl})`;
+    preview.className = 'popup-tab-preview popup-tab-video-preview';
+    if (items.length > 0) {
+      const video = document.createElement('video');
+      video.src = items[0];
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Math.min(0.1, video.duration);
+      }, { once: true });
+      preview.appendChild(video);
+    }
+    const playIcon = document.createElement('span');
+    playIcon.className = 'popup-tab-play-icon';
+    playIcon.setAttribute('aria-hidden', 'true');
+    playIcon.textContent = '▶';
+    preview.appendChild(playIcon);
     card.appendChild(preview);
+  } else {
+    const previewUrl = items.length > 0 ? items[0] : galleryContainerDefaultImages[index];
+    if (previewUrl) {
+      const preview = document.createElement('div');
+      preview.className = 'popup-tab-preview';
+      preview.style.backgroundImage = `url(${previewUrl})`;
+      card.appendChild(preview);
+    }
   }
 
   const title = document.createElement('h4');
   title.textContent = galleryContainerLabels[index] || `Container ${index + 1}`;
   const count = document.createElement('span');
   count.className = 'gallery-count-badge';
-  count.textContent = `${galleryState[index].length} photo${galleryState[index].length === 1 ? '' : 's'}`;
+  count.textContent = getActiveMediaCountLabel(items.length);
 
   card.appendChild(title);
   card.appendChild(count);
@@ -614,17 +794,18 @@ function createPopupTabCard(index) {
 }
 
 function refreshPopupDetail() {
-  const images = Array.isArray(galleryState[activePopupContainer]) ? galleryState[activePopupContainer] : [];
+  const items = getActiveGalleryItems(activePopupContainer);
   popupDetail.innerHTML = '';
 
   const detailHeader = document.createElement('div');
   detailHeader.className = 'popup-detail-header';
 
   const detailTitle = document.createElement('h3');
-  detailTitle.textContent = `${galleryContainerLabels[activePopupContainer] || `Container ${activePopupContainer + 1}`} Gallery`;
+  const detailMediaName = activeGalleryMediaType === 'videos' ? 'Videos' : 'Gallery';
+  detailTitle.textContent = `${galleryContainerLabels[activePopupContainer] || `Container ${activePopupContainer + 1}`} ${detailMediaName}`;
   const detailCount = document.createElement('span');
   detailCount.className = 'gallery-count-badge';
-  detailCount.textContent = `${images.length} photo${images.length === 1 ? '' : 's'}`;
+  detailCount.textContent = getActiveMediaCountLabel(items.length);
 
   detailHeader.appendChild(detailTitle);
   detailHeader.appendChild(detailCount);
@@ -632,39 +813,76 @@ function refreshPopupDetail() {
   const addButton = document.createElement('button');
   addButton.type = 'button';
   addButton.className = 'secondary-btn gallery-card-action';
-  addButton.textContent = 'Add Photo';
+  addButton.textContent = activeGalleryMediaType === 'videos' ? 'Add Video' : 'Add Photo';
+  addButton.disabled = activeGalleryMediaType === 'videos' && galleryVideoUploadInProgress;
   addButton.addEventListener('click', () => {
     currentGalleryTarget = activePopupContainer;
-    galleryAddInput.click();
+    if (activeGalleryMediaType === 'videos') galleryVideoAddInput.click();
+    else galleryAddInput.click();
   });
 
   const detailContent = document.createElement('div');
   detailContent.className = 'popup-detail-content';
 
-  if (images.length > 0) {
+  if (items.length > 0) {
     const thumbList = document.createElement('div');
-    thumbList.className = 'gallery-thumb-list popup-thumb-list';
+    thumbList.className = activeGalleryMediaType === 'videos'
+      ? 'gallery-thumb-list popup-thumb-list gallery-video-list'
+      : 'gallery-thumb-list popup-thumb-list';
 
-    images.forEach((imageUrl, imageIndex) => {
+    items.forEach((mediaUrl, mediaIndex) => {
       const thumbItem = document.createElement('div');
-      thumbItem.className = 'gallery-thumb-item';
+      thumbItem.className = activeGalleryMediaType === 'videos'
+        ? 'gallery-thumb-item gallery-video-thumb-item'
+        : 'gallery-thumb-item';
 
-      const img = document.createElement('img');
-      img.src = imageUrl;
-      img.alt = `Container ${activePopupContainer + 1} photo ${imageIndex + 1}`;
-      img.addEventListener('click', () => openModal(imageUrl));
+      if (activeGalleryMediaType === 'videos') {
+        const openVideoButton = document.createElement('button');
+        openVideoButton.type = 'button';
+        openVideoButton.className = 'gallery-video-open-btn';
+        openVideoButton.setAttribute('aria-label', `Play ${galleryContainerLabels[activePopupContainer]} video ${mediaIndex + 1}`);
+        openVideoButton.addEventListener('click', () => {
+          openVideoModal(mediaUrl, `${galleryContainerLabels[activePopupContainer]} · Video ${mediaIndex + 1}`);
+        });
+
+        const video = document.createElement('video');
+        video.src = mediaUrl;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.setAttribute('aria-hidden', 'true');
+        video.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(video.duration) && video.duration > 0) {
+            video.currentTime = Math.min(0.1, video.duration);
+          }
+        }, { once: true });
+        openVideoButton.appendChild(video);
+
+        const playIcon = document.createElement('span');
+        playIcon.className = 'gallery-video-play-icon';
+        playIcon.setAttribute('aria-hidden', 'true');
+        playIcon.textContent = '▶';
+        openVideoButton.appendChild(playIcon);
+        thumbItem.appendChild(openVideoButton);
+      } else {
+        const img = document.createElement('img');
+        img.src = mediaUrl;
+        img.alt = `Container ${activePopupContainer + 1} photo ${mediaIndex + 1}`;
+        img.addEventListener('click', () => openModal(mediaUrl));
+        thumbItem.appendChild(img);
+      }
 
       const removeThumb = document.createElement('button');
       removeThumb.type = 'button';
       removeThumb.className = 'gallery-thumb-remove';
-      removeThumb.setAttribute('aria-label', `Remove photo ${imageIndex + 1}`);
+      removeThumb.setAttribute('aria-label', `Remove ${activeGalleryMediaType === 'videos' ? 'video' : 'photo'} ${mediaIndex + 1}`);
       removeThumb.textContent = '×';
       removeThumb.addEventListener('click', (event) => {
         event.stopPropagation();
-        removeGalleryImage(activePopupContainer, imageIndex);
+        if (activeGalleryMediaType === 'videos') removeGalleryVideo(activePopupContainer, mediaIndex);
+        else removeGalleryImage(activePopupContainer, mediaIndex);
       });
 
-      thumbItem.appendChild(img);
       thumbItem.appendChild(removeThumb);
       thumbList.appendChild(thumbItem);
     });
@@ -673,7 +891,9 @@ function refreshPopupDetail() {
   } else {
     const emptyState = document.createElement('div');
     emptyState.className = 'gallery-image-placeholder popup-empty-state';
-    emptyState.innerHTML = '<span>No photos yet. Add one to this container.</span>';
+    emptyState.textContent = activeGalleryMediaType === 'videos'
+      ? 'No videos yet. Add one to this album.'
+      : 'No photos yet. Add one to this album.';
     detailContent.appendChild(emptyState);
   }
 
@@ -1678,7 +1898,8 @@ heroUploadInput.addEventListener('change', async (event) => {
   event.target.value = '';
 });
 
-viewGalleryBtn.addEventListener('click', () => openGalleryPopup(0));
+viewGalleryBtn.addEventListener('click', () => openGalleryPopup(0, 'photos'));
+viewVideosBtn.addEventListener('click', () => openGalleryPopup(0, 'videos'));
 galleryAddInput.addEventListener('change', async (event) => {
   const targetIndex = Number(currentGalleryTarget);
   const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith('image/'));
@@ -1732,6 +1953,67 @@ galleryAddInput.addEventListener('change', async (event) => {
   event.target.value = '';
 });
 
+galleryVideoAddInput.addEventListener('change', async (event) => {
+  const albumIndex = Number(currentGalleryTarget);
+  const files = Array.from(event.target.files || []);
+  if (!Number.isInteger(albumIndex) || albumIndex < 0 || albumIndex > 2) {
+    event.target.value = '';
+    setGalleryVideoStatus('Choose an album before adding videos.', 'error');
+    return;
+  }
+  if (!files.length) return;
+
+  const allowedExtensions = new Set(Object.keys(GALLERY_VIDEO_MIME_TYPES));
+  const invalidFile = files.find((file) => !allowedExtensions.has(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+  if (invalidFile) {
+    event.target.value = '';
+    setGalleryVideoStatus('Choose MP4, WEBM, MOV, or M4V videos.', 'error');
+    return;
+  }
+  const tooLarge = files.find((file) => file.size === 0 || file.size > MAX_GALLERY_VIDEO_SIZE);
+  if (tooLarge) {
+    event.target.value = '';
+    setGalleryVideoStatus('Each video must be between 1 byte and 32 MB.', 'error');
+    return;
+  }
+
+  galleryVideoUploadInProgress = true;
+  refreshPopupDetail();
+  try {
+    const sharedServer = await ensureSharedServer();
+    for (let index = 0; index < files.length; index += 1) {
+      setGalleryVideoStatus(`Uploading video ${index + 1} of ${files.length} to ${galleryContainerLabels[albumIndex]}…`);
+      if (sharedServer) {
+        const result = await saveGalleryVideo(files[index], albumIndex);
+        if (result.galleryVideos) {
+          setGalleryVideoState(result.galleryVideos);
+        } else if (result.video) {
+          setGalleryVideoState({
+            ...galleryVideoState,
+            [albumIndex]: [...galleryVideoState[albumIndex], result.video],
+          });
+        }
+      } else {
+        const localUrl = URL.createObjectURL(files[index]);
+        setGalleryVideoState({
+          ...galleryVideoState,
+          [albumIndex]: [...galleryVideoState[albumIndex], localUrl],
+        });
+      }
+    }
+    setGalleryVideoStatus(sharedServer
+      ? `${files.length} video${files.length === 1 ? '' : 's'} saved to ${galleryContainerLabels[albumIndex]}.`
+      : `Added to ${galleryContainerLabels[albumIndex]} for this visit only. Start the Flask server to share videos.`, sharedServer ? '' : 'local');
+  } catch (error) {
+    console.error('Gallery video upload failed:', error);
+    setGalleryVideoStatus(error.message || 'The video could not be uploaded. Please try again.', 'error');
+  } finally {
+    galleryVideoUploadInProgress = false;
+    refreshPopupDetail();
+    event.target.value = '';
+  }
+});
+
 galleryPopup.addEventListener('click', (event) => {
   const backdrop = galleryPopup.querySelector('.modal-backdrop');
   if (event.target === galleryPopup || event.target === galleryPopupClose || event.target === backdrop) {
@@ -1748,16 +2030,67 @@ function readFileAsDataUrl(file) {
   });
 }
 
+async function saveGalleryVideo(file, albumIndex) {
+  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  const contentType = GALLERY_VIDEO_MIME_TYPES[extension];
+  const signResponse = await fetch('/api/gallery-video-upload-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ index: albumIndex, filename: file.name, size: file.size, contentType }),
+  });
+  const upload = await signResponse.json().catch(() => ({}));
+
+  if (signResponse.status === 501 && upload.localFallback) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('index', String(albumIndex));
+    const response = await fetch('/api/upload/video', { method: 'POST', body: form });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.video) {
+      throw new Error(result.error || 'The video could not be saved to this album.');
+    }
+    return result;
+  }
+
+  if (!signResponse.ok || !upload.signedUrl || !upload.path) {
+    throw new Error(upload.error || 'Could not prepare the video upload.');
+  }
+
+  const storageResponse = await fetch(upload.signedUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: file,
+  });
+  const storageResult = await storageResponse.json().catch(() => ({}));
+  if (!storageResponse.ok) {
+    throw new Error(storageResult.message || storageResult.error || 'Supabase could not save this video.');
+  }
+
+  const completeResponse = await fetch('/api/gallery-video-upload-complete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: upload.path, index: albumIndex }),
+  });
+  const result = await completeResponse.json().catch(() => ({}));
+  if (!completeResponse.ok || !result.video) {
+    throw new Error(result.error || 'The video uploaded but could not be added to the selected album.');
+  }
+  return result;
+}
+
 (function () {
   (async function initSync() {
     loadDeletedGalleryUrls();
     let localSaved = getLocalGalleryState();
+    const localVideos = getLocalGalleryVideoState();
 
     try {
       const res = await fetch('/api/state', { cache: 'no-store' });
       if (res.ok) {
         serverAvailable = true;
         const json = await res.json();
+        galleryVideoState = mergeGalleryVideoState(json?.galleryVideos || {}, localVideos);
+        saveGalleryVideos();
         // Apply the hero image as soon as server state arrives. Gallery sync can
         // involve large files, so it must not delay restoring the main photo.
         if (json && json.heroImage) {
@@ -1820,6 +2153,12 @@ function readFileAsDataUrl(file) {
           const s = await r.json();
           if (s && Array.isArray(s.musicTracks)) {
             setServerMusicTracks(s.musicTracks);
+          }
+          if (s && s.galleryVideos) {
+            const nextVideos = mergeGalleryVideoState(s.galleryVideos, getLocalGalleryVideoState());
+            if (JSON.stringify(nextVideos) !== JSON.stringify(galleryVideoState)) {
+              setGalleryVideoState(nextVideos);
+            }
           }
           if (s && Array.isArray(s.notes) && JSON.stringify(normalizeNotes(s.notes)) !== JSON.stringify(notesState)) {
             setNotesState(s.notes);

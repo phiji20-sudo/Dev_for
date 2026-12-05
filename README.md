@@ -44,6 +44,7 @@ How it works
 - Client (`script.js`) will detect the server at `/api/state` on page load. If available, gallery uploads from any device are stored under `uploads/` and recorded in `data/state.json`.
 - Use the `+` button in the music player to import MP3, WAV, OGG, M4A, or AAC audio (up to 32 MB). With the Flask server running, imported files are saved under `music/uploads/` and added to the shared playlist in `data/state.json` for everyone using the same link.
 - The Notes box shares posted notes through `data/state.json`. The Flowers box accepts Canva links and JPG, PNG, WEBP, or GIF uploads (up to 10 MB each); uploaded photos go under `uploads/flowers/`, and links and flower images are shared with visitors using the same site link.
+- The Gallery has separate photo and video views. Videos stay in the selected album; MP4, WEBM, MOV, and M4V uploads are supported up to 32 MB each.
 - The client polls `/api/state` every 5s to pick up gallery uploads, music tracks, notes, and flower updates from other devices.
 - If the server is not running, gallery uploads fall back to `localStorage`, while imported music can play for the current visit only. Shared music imports require the Flask server; a static file server cannot accept uploads.
 

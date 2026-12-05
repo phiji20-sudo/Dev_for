@@ -46,6 +46,13 @@ SUPABASE_STORAGE_PUBLIC_PREFIX = (
 )
 ALLOWED_MUSIC_EXTENSIONS = {'.mp3', '.wav', '.ogg', '.m4a', '.aac'}
 ALLOWED_FLOWER_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
+ALLOWED_GALLERY_VIDEO_MIME_TYPES = {
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.m4v': 'video/x-m4v',
+}
+MAX_GALLERY_VIDEO_SIZE = 32 * 1024 * 1024
 AUDIO_MIME_TYPES = {
     '.mp3': 'audio/mpeg',
     '.wav': 'audio/wav',
@@ -151,6 +158,7 @@ def delete_stored_file(url, local_directory, local_url_prefix):
 
 DEFAULT_STATE = {
     'galleryState': {'0': [], '1': [], '2': []},
+    'galleryVideos': {'0': [], '1': [], '2': []},
     'heroImage': None,
     'musicTracks': [],
     'notes': [],
@@ -198,6 +206,31 @@ def normalize_state(state):
         gallery.setdefault(index, [])
 
     state['galleryState'] = gallery
+
+    video_state = state.get('galleryVideos', {})
+    if not isinstance(video_state, dict):
+        video_state = {}
+    normalized_videos = {}
+    for index in ['0', '1', '2']:
+        entries = video_state.get(index, video_state.get(int(index), []))
+        if not isinstance(entries, list):
+            entries = []
+        valid_entries = []
+        for video_url in entries:
+            if not isinstance(video_url, str):
+                continue
+            extension = os.path.splitext(urlsplit(video_url).path)[1].lower()
+            is_remote_video = is_supabase_asset(video_url, f'gallery-videos/{index}')
+            local_filename = video_url[len('/uploads/'):] if video_url.startswith('/uploads/') else ''
+            is_local_video = (
+                bool(local_filename)
+                and local_filename == os.path.basename(local_filename)
+                and os.path.isfile(os.path.join(UPLOAD_DIR, local_filename))
+            )
+            if extension in ALLOWED_GALLERY_VIDEO_MIME_TYPES and (is_remote_video or is_local_video):
+                valid_entries.append(video_url)
+        normalized_videos[index] = list(dict.fromkeys(valid_entries))
+    state['galleryVideos'] = normalized_videos
     hero_image = state.get('heroImage')
     if is_supabase_asset(hero_image, 'hero'):
         state['heroImage'] = hero_image
@@ -413,6 +446,137 @@ def upload():
     save_state()
 
     return jsonify({'ok': True, 'url': url, 'index': index})
+
+
+@app.route('/api/gallery-video-upload-url', methods=['POST'])
+def create_gallery_video_upload_url():
+    if not SUPABASE_ENABLED:
+        return jsonify({
+            'error': 'Direct video uploads require Supabase.',
+            'localFallback': True,
+        }), 501
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Choose a video to upload.'}), 400
+
+    try:
+        index = int(data.get('index'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+    if isinstance(data.get('index'), bool) or index not in (0, 1, 2):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+
+    filename = secure_filename(data.get('filename') or '')
+    extension = os.path.splitext(filename)[1].lower()
+    if not filename or extension not in ALLOWED_GALLERY_VIDEO_MIME_TYPES:
+        return jsonify({'error': 'Choose an MP4, WEBM, MOV, or M4V video.'}), 400
+
+    file_size = data.get('size')
+    if isinstance(file_size, bool) or not isinstance(file_size, int) or not 0 < file_size <= MAX_GALLERY_VIDEO_SIZE:
+        return jsonify({'error': 'Videos must be between 1 byte and 32 MB.'}), 413
+
+    object_path = f'gallery-videos/{index}/{uuid.uuid4().hex}-{filename}'
+    encoded_path = quote(object_path, safe='/')
+    signed = supabase_request(
+        f'/storage/v1/object/upload/sign/{SUPABASE_BUCKET}/{encoded_path}',
+        method='POST',
+        payload={},
+    )
+    signed_path = signed.get('url') if isinstance(signed, dict) else None
+    if not isinstance(signed_path, str) or not signed_path:
+        raise SupabaseUnavailable('Supabase did not return a signed video upload URL.')
+
+    signed_path = signed_path.lstrip('/')
+    if not signed_path.startswith('object/upload/sign/'):
+        raise SupabaseUnavailable('Supabase returned an invalid video upload URL.')
+
+    return jsonify({
+        'signedUrl': f'{SUPABASE_URL}/storage/v1/{signed_path}',
+        'path': object_path,
+        'contentType': ALLOWED_GALLERY_VIDEO_MIME_TYPES[extension],
+    })
+
+
+@app.route('/api/gallery-video-upload-complete', methods=['POST'])
+def complete_gallery_video_upload():
+    if not SUPABASE_ENABLED:
+        return jsonify({'error': 'Shared video storage is unavailable.'}), 503
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'The uploaded video details are missing.'}), 400
+
+    try:
+        index = int(data.get('index'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+    if isinstance(data.get('index'), bool) or index not in (0, 1, 2):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+
+    object_path = data.get('path')
+    path_prefix = f'gallery-videos/{index}/'
+    if not isinstance(object_path, str) or not object_path.startswith(path_prefix):
+        return jsonify({'error': 'The uploaded video does not match the selected album.'}), 400
+
+    filename = object_path[len(path_prefix):]
+    if (
+        not filename
+        or filename != os.path.basename(filename)
+        or not re.fullmatch(r'[0-9a-f]{32}-[A-Za-z0-9_.-]+', filename)
+        or os.path.splitext(filename)[1].lower() not in ALLOWED_GALLERY_VIDEO_MIME_TYPES
+    ):
+        return jsonify({'error': 'The uploaded video path is invalid.'}), 400
+
+    video_url = f'{SUPABASE_STORAGE_PUBLIC_PREFIX}{quote(object_path, safe="/")}'
+    videos = STATE.setdefault('galleryVideos', {'0': [], '1': [], '2': []})
+    if not isinstance(videos, dict):
+        videos = {'0': [], '1': [], '2': []}
+        STATE['galleryVideos'] = videos
+    album_videos = videos.setdefault(str(index), [])
+    if video_url not in album_videos:
+        album_videos.append(video_url)
+    save_state()
+
+    return jsonify({'ok': True, 'video': video_url, 'galleryVideos': STATE['galleryVideos']})
+
+
+@app.route('/api/upload/video', methods=['POST'])
+def upload_gallery_video():
+    if 'file' not in request.files:
+        return jsonify({'error': 'Choose a video to upload.'}), 400
+    try:
+        index = int(request.form.get('index', ''))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+    if index not in (0, 1, 2):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+
+    file = request.files['file']
+    filename = secure_filename(file.filename or '')
+    extension = os.path.splitext(filename)[1].lower()
+    if not filename or extension not in ALLOWED_GALLERY_VIDEO_MIME_TYPES:
+        return jsonify({'error': 'Choose an MP4, WEBM, MOV, or M4V video.'}), 400
+
+    file.stream.seek(0, os.SEEK_END)
+    file_size = file.stream.tell()
+    file.stream.seek(0)
+    if file_size == 0 or file_size > MAX_GALLERY_VIDEO_SIZE:
+        return jsonify({'error': 'Videos must be between 1 byte and 32 MB.'}), 413
+
+    safe_name = f'gallery-{index}-{filename}'
+    video_url = store_uploaded_file(
+        file, f'gallery-videos/{index}', safe_name, UPLOAD_DIR, '/uploads/'
+    )
+    videos = STATE.setdefault('galleryVideos', {'0': [], '1': [], '2': []})
+    if not isinstance(videos, dict):
+        videos = {'0': [], '1': [], '2': []}
+        STATE['galleryVideos'] = videos
+    album_videos = videos.setdefault(str(index), [])
+    if video_url not in album_videos:
+        album_videos.append(video_url)
+    save_state()
+    return jsonify({'ok': True, 'video': video_url, 'galleryVideos': STATE['galleryVideos']})
 
 
 @app.route('/api/upload/hero', methods=['POST'])
@@ -799,6 +963,40 @@ def remove_image():
 
     save_state()
     return jsonify({'ok': True})
+
+
+@app.route('/api/remove-gallery-video', methods=['POST'])
+def remove_gallery_video():
+    data = request.get_json(silent=True) or {}
+    index = data.get('index')
+    video_url = data.get('url')
+    if isinstance(index, bool) or not isinstance(index, int) or index not in (0, 1, 2):
+        return jsonify({'error': 'Choose a valid gallery album.'}), 400
+    if not isinstance(video_url, str):
+        return jsonify({'error': 'Choose a saved video to delete.'}), 400
+
+    album_key = str(index)
+    videos = STATE.get('galleryVideos', {})
+    album_videos = videos.get(album_key, []) if isinstance(videos, dict) else []
+    is_remote_video = is_supabase_asset(video_url, f'gallery-videos/{index}')
+    local_filename = video_url[len('/uploads/'):] if video_url.startswith('/uploads/') else ''
+    is_local_video = (
+        bool(local_filename)
+        and local_filename == os.path.basename(local_filename)
+        and os.path.isfile(os.path.join(UPLOAD_DIR, local_filename))
+    )
+    extension = os.path.splitext(urlsplit(video_url).path)[1].lower()
+    if (
+        video_url not in album_videos
+        or extension not in ALLOWED_GALLERY_VIDEO_MIME_TYPES
+        or not (is_remote_video or is_local_video)
+    ):
+        return jsonify({'error': 'That video is not saved in the selected album.'}), 404
+
+    videos[album_key] = [saved for saved in album_videos if saved != video_url]
+    delete_stored_file(video_url, UPLOAD_DIR, '/uploads/')
+    save_state()
+    return jsonify({'ok': True, 'galleryVideos': STATE.get('galleryVideos', {})})
 
 
 @app.route('/music/<path:filename>')
