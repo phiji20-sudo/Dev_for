@@ -1,6 +1,8 @@
 const revealBtn = document.querySelector('.reveal-btn');
 const imageModal = document.getElementById('imageModal');
 const modalImage = document.getElementById('modalImage');
+const modalFrame = document.getElementById('modalFrame');
+const modalCaption = imageModal.querySelector('.modal-caption');
 const imageModalClose = imageModal.querySelector('.modal-close');
 const galleryGrid = document.querySelector('.gallery-grid');
 const heroUploadBtn = document.getElementById('heroUploadBtn');
@@ -24,11 +26,21 @@ const noteTextInput = document.getElementById('noteText');
 const postNoteBtn = document.getElementById('postNoteBtn');
 const notesStatus = document.getElementById('notesStatus');
 const stickyNoteBoard = document.getElementById('stickyNoteBoard');
+const flowerEditorToggle = document.getElementById('flowerEditorToggle');
+const flowerEditorPanel = document.getElementById('flowerEditorPanel');
+const flowerUploadChoices = document.getElementById('flowerUploadChoices');
+const flowerPhotoChoice = document.getElementById('flowerPhotoChoice');
+const flowerLinkChoice = document.getElementById('flowerLinkChoice');
+const flowerPhotoForm = document.getElementById('flowerPhotoForm');
 const flowerLinkForm = document.getElementById('flowerLinkForm');
 const flowerLinkInput = document.getElementById('flowerLinkInput');
+const flowerLinkNoteInput = document.getElementById('flowerLinkNoteInput');
 const saveFlowerLinkBtn = document.getElementById('saveFlowerLinkBtn');
 const flowerUploadBtn = document.getElementById('uploadFlowerBtn');
 const flowerUploadInput = document.getElementById('flowerUploadInput');
+const flowerSelectedFile = document.getElementById('flowerSelectedFile');
+const postFlowerPhotoBtn = document.getElementById('postFlowerPhotoBtn');
+const flowerNoteInput = document.getElementById('flowerNoteInput');
 const flowerStatus = document.getElementById('flowerStatus');
 const flowerDisplay = document.getElementById('flowerDisplay');
 const galleryStateKey = 'savedGalleryImages';
@@ -36,6 +48,8 @@ const deletedGalleryKey = 'deletedGalleryUrls';
 const localNotesKey = 'herStoryNotes';
 const localFlowerImagesKey = 'herStoryFlowerImages';
 const localFlowerLinkKey = 'herStoryFlowerLink';
+const localFlowerNotesKey = 'herStoryFlowerNotes';
+const localFlowerLinkNoteKey = 'herStoryFlowerLinkNote';
 let galleryState = { 0: [], 1: [], 2: [] };
 const galleryContainerLabels = ['🌷A Glimpse of Her', '🎀 Matcha Girl', '🦋 Moments to Keep'];
 const galleryContainerDefaultImages = [
@@ -49,6 +63,9 @@ let serverAvailable = false;
 let notesState = [];
 let flowerImageUrls = [];
 let flowerLink = '';
+let flowerNotes = {};
+let flowerLinkNote = '';
+let flowerBackgroundRemoverPromise = null;
 const deletedGalleryUrls = new Set();
 const loveSong = document.getElementById('loveSong');
 const progressBar = document.getElementById('progressBar');
@@ -166,14 +183,27 @@ document.addEventListener('keydown', (event) => {
   else if (activeSectionPopup) closeSectionPopup();
 });
 
-function openModal(imageUrl) {
-  modalImage.src = imageUrl;
+function openModal(imageUrl, caption = 'Click outside or press close to return.', embedUrl = '') {
+  modalImage.hidden = !imageUrl;
+  modalFrame.hidden = !embedUrl;
+  modalCaption.textContent = caption;
+  if (imageUrl) {
+    modalImage.src = imageUrl;
+  } else {
+    modalImage.removeAttribute('src');
+  }
+  if (embedUrl) {
+    modalFrame.src = embedUrl;
+  } else {
+    modalFrame.removeAttribute('src');
+  }
   imageModal.classList.add('active');
   syncPageScrollLock();
 }
 
 function closeModal() {
   imageModal.classList.remove('active');
+  modalFrame.removeAttribute('src');
   syncPageScrollLock();
 }
 
@@ -777,6 +807,23 @@ function setFlowerStatus(message, state = '') {
   flowerStatus.dataset.state = state;
 }
 
+function showFlowerEditor(view) {
+  const isClosed = view === 'closed';
+  flowerEditorPanel.hidden = isClosed;
+  flowerUploadChoices.hidden = view !== 'choices';
+  flowerPhotoForm.hidden = view !== 'photo';
+  flowerLinkForm.hidden = view !== 'link';
+  flowerEditorToggle.setAttribute('aria-expanded', String(!isClosed));
+  if (isClosed) return;
+
+  const focusTarget = view === 'choices'
+    ? flowerPhotoChoice
+    : view === 'photo'
+      ? flowerUploadBtn
+      : flowerLinkInput;
+  focusTarget.focus({ preventScroll: true });
+}
+
 function normalizeCanvaLink(value) {
   if (typeof value !== 'string') return '';
   let candidate = value.trim();
@@ -832,27 +879,42 @@ function isFlowerImageUrl(image) {
       || isSupabaseFlowerImage(image));
 }
 
-function setFlowerContent(images, link) {
+function setFlowerContent(images, link, notes = flowerNotes, linkNote = flowerLinkNote) {
   flowerImageUrls = Array.isArray(images)
     ? images.filter(isFlowerImageUrl)
     : [];
   flowerLink = normalizeCanvaLink(link);
+  const sourceNotes = notes && typeof notes === 'object' && !Array.isArray(notes) ? notes : {};
+  flowerNotes = {};
+  flowerImageUrls.forEach((src) => {
+    const note = sourceNotes[src];
+    if (typeof note === 'string' && note.trim()) flowerNotes[src] = note.trim().slice(0, 500);
+  });
+  flowerLinkNote = flowerLink && typeof linkNote === 'string' ? linkNote.trim().slice(0, 500) : '';
   flowerDisplay.replaceChildren();
 
   flowerImageUrls.forEach((src, index) => {
     const card = document.createElement('div');
     card.className = 'flower-image-card';
+    const previewButton = document.createElement('button');
+    previewButton.type = 'button';
+    previewButton.className = 'flower-preview-btn';
+    previewButton.setAttribute('aria-label', 'Open flower photo ' + (index + 1) + ' with its note');
     const image = document.createElement('img');
     image.src = src;
-    image.alt = `Flower photo ${index + 1}`;
+    image.alt = 'Flower photo ' + (index + 1);
     image.loading = 'lazy';
+    previewButton.appendChild(image);
+    previewButton.addEventListener('click', () => {
+      openModal(src, flowerNotes[src] || 'No note was added for this flower.');
+    });
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'flower-delete-btn';
     deleteButton.textContent = 'Delete';
     deleteButton.setAttribute('aria-label', `Delete flower photo ${index + 1}`);
     deleteButton.addEventListener('click', () => deleteFlowerImage(src, deleteButton));
-    card.append(image, deleteButton);
+    card.append(previewButton, deleteButton);
     flowerDisplay.appendChild(card);
   });
 
@@ -875,13 +937,20 @@ function setFlowerContent(images, link) {
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
     openLink.textContent = 'Open the flower design in Canva';
+    const designPreviewButton = document.createElement('button');
+    designPreviewButton.type = 'button';
+    designPreviewButton.className = 'flower-design-preview';
+    designPreviewButton.textContent = 'View flower + note';
+    designPreviewButton.addEventListener('click', () => {
+      openModal('', flowerLinkNote || 'No note was added for this design.', flowerLink);
+    });
     const deleteLinkButton = document.createElement('button');
     deleteLinkButton.type = 'button';
     deleteLinkButton.className = 'flower-delete-btn flower-link-delete';
     deleteLinkButton.textContent = 'Delete';
     deleteLinkButton.setAttribute('aria-label', 'Delete the saved flower design link');
     deleteLinkButton.addEventListener('click', () => deleteFlowerLink(deleteLinkButton));
-    card.append(frame, openLink, deleteLinkButton);
+    card.append(frame, designPreviewButton, openLink, deleteLinkButton);
     flowerDisplay.appendChild(card);
   }
 
@@ -895,10 +964,18 @@ function setFlowerContent(images, link) {
   if (document.activeElement !== flowerLinkInput) {
     flowerLinkInput.value = flowerLink;
   }
+  if (document.activeElement !== flowerLinkNoteInput) {
+    flowerLinkNoteInput.value = flowerLinkNote;
+  }
 
   try {
     localStorage.setItem(localFlowerImagesKey, JSON.stringify(flowerImageUrls.filter((image) => !image.startsWith('blob:'))));
     localStorage.setItem(localFlowerLinkKey, flowerLink);
+    const localNotes = Object.fromEntries(
+      Object.entries(flowerNotes).filter(([image]) => !image.startsWith('blob:') && !image.startsWith('data:')),
+    );
+    localStorage.setItem(localFlowerNotesKey, JSON.stringify(localNotes));
+    localStorage.setItem(localFlowerLinkNoteKey, flowerLinkNote);
   } catch {
     // The shared server remains the source of truth when storage is unavailable.
   }
@@ -916,10 +993,12 @@ async function deleteFlowerImage(src, button) {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The flower photo could not be deleted.');
-      setFlowerContent(result.flowerImages || nextImages, flowerLink);
+      setFlowerContent(result.flowerImages || nextImages, flowerLink, result.flowerNotes || flowerNotes, flowerLinkNote);
     } else {
       if (src.startsWith('blob:')) URL.revokeObjectURL(src);
-      setFlowerContent(nextImages, flowerLink);
+      const nextNotes = { ...flowerNotes };
+      delete nextNotes[src];
+      setFlowerContent(nextImages, flowerLink, nextNotes, flowerLinkNote);
     }
     setFlowerStatus('The flower photo was deleted.');
   } catch (error) {
@@ -937,9 +1016,9 @@ async function deleteFlowerLink(button) {
       const response = await fetch('/api/flower-link', { method: 'DELETE' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The flower link could not be deleted.');
-      setFlowerContent(flowerImageUrls, result.flowerLink || '');
+      setFlowerContent(flowerImageUrls, result.flowerLink || '', result.flowerNotes || flowerNotes, result.flowerLinkNote || '');
     } else {
-      setFlowerContent(flowerImageUrls, '');
+      setFlowerContent(flowerImageUrls, '', flowerNotes, '');
     }
     setFlowerStatus('The flower design link was deleted.');
   } catch (error) {
@@ -955,10 +1034,14 @@ function loadLocalCommunityContent() {
     notesState = normalizeNotes(JSON.parse(localStorage.getItem(localNotesKey) || '[]'));
     flowerImageUrls = JSON.parse(localStorage.getItem(localFlowerImagesKey) || '[]');
     flowerLink = localStorage.getItem(localFlowerLinkKey) || '';
+    flowerNotes = JSON.parse(localStorage.getItem(localFlowerNotesKey) || '{}');
+    flowerLinkNote = localStorage.getItem(localFlowerLinkNoteKey) || '';
   } catch {
     notesState = [];
     flowerImageUrls = [];
     flowerLink = '';
+    flowerNotes = {};
+    flowerLinkNote = '';
   }
   renderNotes();
   setFlowerContent(flowerImageUrls, flowerLink);
@@ -1172,11 +1255,178 @@ notesForm.addEventListener('submit', async (event) => {
   }
 });
 
+const FLOWER_BACKGROUND_LIBRARY_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const FLOWER_BACKGROUND_MODEL = 'onnx-community/BEN2-ONNX';
+const FLOWER_BACKGROUND_MODEL_REVISION = 'c552aa8';
+
+function canvasToBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('The flower image could not be prepared.'));
+    }, type, quality);
+  });
+}
+
+async function getFlowerBackgroundRemover() {
+  if (!flowerBackgroundRemoverPromise) {
+    flowerBackgroundRemoverPromise = (async () => {
+      const transformers = await import(FLOWER_BACKGROUND_LIBRARY_URL);
+      return transformers.pipeline('background-removal', FLOWER_BACKGROUND_MODEL, {
+        revision: FLOWER_BACKGROUND_MODEL_REVISION,
+      });
+    })().catch((error) => {
+      flowerBackgroundRemoverPromise = null;
+      throw new Error('Could not load the flower background remover. Check your internet connection and try again.');
+    });
+  }
+  return flowerBackgroundRemoverPromise;
+}
+
+async function prepareFlowerImage(file) {
+  if (file.type === 'image/gif' || /\.gif$/i.test(file.name)) {
+    return { file, skipped: 'GIF animation was kept as-is.' };
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDimension = 1600;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Your browser could not prepare this flower image.');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let transparentPixels = 0;
+    for (let index = 3; index < pixels.length; index += 4) {
+      if (pixels[index] < 250) transparentPixels += 1;
+    }
+    if (transparentPixels / (canvas.width * canvas.height) > 0.001) {
+      return { file, skipped: 'Existing transparency was kept.' };
+    }
+
+    let inputBlob = await canvasToBlob(canvas, 'image/webp', 0.94);
+    if (!inputBlob.type.includes('webp')) inputBlob = await canvasToBlob(canvas, 'image/jpeg', 0.94);
+    return { file, inputBlob, skipped: '' };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function removeFlowerBackground(file, beforeModelLoad = null) {
+  const prepared = await prepareFlowerImage(file);
+  if (prepared.skipped) return { file: prepared.file, skipped: prepared.skipped };
+
+  if (typeof beforeModelLoad === 'function') beforeModelLoad();
+  const remover = await getFlowerBackgroundRemover();
+  const sourceUrl = URL.createObjectURL(prepared.inputBlob);
+  let result;
+  try {
+    const output = await remover(sourceUrl);
+    const cutout = Array.isArray(output) ? output[0] : output;
+    if (!cutout || typeof cutout.toCanvas !== 'function') {
+      throw new Error('The background remover returned an invalid image.');
+    }
+    const canvas = cutout.toCanvas();
+    const webp = await canvasToBlob(canvas, 'image/webp', 0.94);
+    if (webp.type.includes('webp')) {
+      result = webp;
+    } else {
+      result = await canvasToBlob(canvas, 'image/png');
+    }
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+
+  if (result.size === 0 || result.size > 10 * 1024 * 1024) {
+    throw new Error('The transparent flower image is too large to save. Try a smaller photo.');
+  }
+  const extension = result.type === 'image/webp' ? '.webp' : '.png';
+  const baseName = file.name.replace(/\.[^.]+$/, '') || 'flower';
+  return { file: new File([result], baseName + '-transparent' + extension, { type: result.type }), skipped: '' };
+}
+
+async function saveFlowerImage(file, note) {
+  const signResponse = await fetch('/api/flower-upload-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: file.name, size: file.size, note }),
+  });
+  const upload = await signResponse.json().catch(() => ({}));
+
+  if (signResponse.status === 501 && upload.localFallback) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('note', note);
+    const response = await fetch('/api/upload/flower', { method: 'POST', body: form });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.image) throw new Error(result.error || 'A flower photo could not be uploaded.');
+    return result;
+  }
+
+  if (!signResponse.ok || !upload.signedUrl || !upload.path) {
+    throw new Error(upload.error || 'Could not prepare the flower photo upload.');
+  }
+
+  const storageResponse = await fetch(upload.signedUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'image/png' },
+    body: file,
+  });
+  const storageResult = await storageResponse.json().catch(() => ({}));
+  if (!storageResponse.ok) {
+    throw new Error(storageResult.message || storageResult.error || 'Supabase could not save this flower photo.');
+  }
+
+  const completeResponse = await fetch('/api/flower-upload-complete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: upload.path, note }),
+  });
+  const result = await completeResponse.json().catch(() => ({}));
+  if (!completeResponse.ok || !result.image) {
+    throw new Error(result.error || 'The flower photo was uploaded but could not be added to the display.');
+  }
+  return result;
+}
+
+flowerEditorToggle.addEventListener('click', () => {
+  showFlowerEditor(flowerEditorPanel.hidden ? 'choices' : 'closed');
+});
+
+flowerPhotoChoice.addEventListener('click', () => {
+  setFlowerStatus('');
+  showFlowerEditor('photo');
+});
+
+flowerLinkChoice.addEventListener('click', () => {
+  setFlowerStatus('');
+  showFlowerEditor('link');
+});
+
+document.querySelectorAll('[data-flower-editor-back]').forEach((button) => {
+  button.addEventListener('click', () => showFlowerEditor('choices'));
+});
+
 flowerLinkForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const normalizedLink = normalizeCanvaLink(flowerLinkInput.value);
+  const note = flowerLinkNoteInput.value.trim();
   if (!normalizedLink) {
     setFlowerStatus('Paste a valid HTTPS Canva share or embed link.', 'error');
+    flowerLinkInput.focus();
+    return;
+  }
+  if (!note) {
+    setFlowerStatus('Write a note for the flower before posting.', 'error');
+    flowerLinkNoteInput.focus();
+    return;
+  }
+  if (note.length > 500) {
+    setFlowerStatus('Flower notes can be up to 500 characters.', 'error');
     return;
   }
 
@@ -1187,15 +1437,19 @@ flowerLinkForm.addEventListener('submit', async (event) => {
       const response = await fetch('/api/flower-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: normalizedLink }),
+        body: JSON.stringify({ url: normalizedLink, note }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The Canva link could not be saved.');
-      setFlowerContent(flowerImageUrls, result.flowerLink);
-      setFlowerStatus('Your Canva flowers are now shared.');
+      setFlowerContent(flowerImageUrls, result.flowerLink, result.flowerNotes || flowerNotes, result.flowerLinkNote || note);
+      flowerLinkForm.reset();
+      showFlowerEditor('choices');
+      setFlowerStatus('Your Canva flower and note were posted.');
     } else {
-      setFlowerContent(flowerImageUrls, normalizedLink);
-      setFlowerStatus('Saved on this device only. The Flask server is needed to share it by link.', 'local');
+      setFlowerContent(flowerImageUrls, normalizedLink, flowerNotes, note);
+      flowerLinkForm.reset();
+      showFlowerEditor('choices');
+      setFlowerStatus('Canva flower added for this visit only. The Flask server is needed to share it by link.', 'local');
     }
   } catch (error) {
     console.error('Flower link save failed:', error);
@@ -1206,9 +1460,31 @@ flowerLinkForm.addEventListener('submit', async (event) => {
 });
 
 flowerUploadBtn.addEventListener('click', () => flowerUploadInput.click());
-flowerUploadInput.addEventListener('change', async (event) => {
-  const files = Array.from(event.target.files || []);
-  if (files.length === 0) return;
+flowerUploadInput.addEventListener('change', () => {
+  const file = flowerUploadInput.files && flowerUploadInput.files[0];
+  flowerSelectedFile.textContent = file
+    ? file.name
+    : 'Choose one JPG, PNG, WEBP, or GIF · up to 10 MB';
+  flowerUploadBtn.textContent = file ? 'Change photo' : 'Choose a flower photo';
+});
+
+flowerPhotoForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const files = flowerUploadInput.files && flowerUploadInput.files[0]
+    ? [flowerUploadInput.files[0]]
+    : [];
+  if (files.length === 0) {
+    setFlowerStatus('Choose a flower photo first.', 'error');
+    flowerUploadBtn.focus();
+    return;
+  }
+  const note = flowerNoteInput.value.trim();
+
+  if (!note) {
+    setFlowerStatus('Write a note for the flower before posting.', 'error');
+    flowerNoteInput.focus();
+    return;
+  }
 
   const allowedImage = /\.(jpe?g|png|webp|gif)$/i;
   if (files.length > 10) {
@@ -1226,31 +1502,56 @@ flowerUploadInput.addEventListener('change', async (event) => {
     flowerUploadInput.value = '';
     return;
   }
+  if (note.length > 500) {
+    setFlowerStatus('Flower notes can be up to 500 characters.', 'error');
+    flowerUploadInput.value = '';
+    return;
+  }
 
+  postFlowerPhotoBtn.disabled = true;
   flowerUploadBtn.disabled = true;
   try {
-    if (await ensureSharedServer()) {
-      for (let index = 0; index < files.length; index += 1) {
-        setFlowerStatus(`Uploading flower photo ${index + 1} of ${files.length}…`);
-        const form = new FormData();
-        form.append('file', files[index]);
-        const response = await fetch('/api/upload/flower', { method: 'POST', body: form });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'A flower photo could not be uploaded.');
-        setFlowerContent(result.flowerImages || [...flowerImageUrls, result.image], flowerLink);
+    const sharedServer = await ensureSharedServer();
+    let preservedGifCount = 0;
+    for (let index = 0; index < files.length; index += 1) {
+      setFlowerStatus('Preparing flower photo ' + (index + 1) + ' of ' + files.length + '…');
+      const prepared = await removeFlowerBackground(files[index], () => {
+        setFlowerStatus('Loading the cut-out model. First use may download about 219 MB…');
+      });
+      if (prepared.skipped) {
+        if (/\.gif$/i.test(files[index].name) || files[index].type === 'image/gif') preservedGifCount += 1;
+        setFlowerStatus(prepared.skipped + ' Saving photo ' + (index + 1) + ' of ' + files.length + '…');
+      } else {
+        setFlowerStatus('Background removed. Saving photo ' + (index + 1) + ' of ' + files.length + '…');
       }
-      setFlowerStatus(`${files.length} flower photo${files.length === 1 ? '' : 's'} added to the shared display.`);
-    } else {
-      const localImages = files.map((file) => URL.createObjectURL(file));
-      setFlowerContent([...flowerImageUrls, ...localImages], flowerLink);
-      setFlowerStatus('Added for this visit only. The Flask server is needed to share them by link.', 'local');
+
+      if (sharedServer) {
+        const result = await saveFlowerImage(prepared.file, note);
+        const nextNotes = result.flowerNotes || { ...flowerNotes };
+        if (note && !nextNotes[result.image]) nextNotes[result.image] = note;
+        setFlowerContent(result.flowerImages || [...flowerImageUrls, result.image], flowerLink, nextNotes, flowerLinkNote);
+      } else {
+        const localUrl = URL.createObjectURL(prepared.file);
+        const nextNotes = { ...flowerNotes };
+        if (note) nextNotes[localUrl] = note;
+        setFlowerContent([...flowerImageUrls, localUrl], flowerLink, nextNotes, flowerLinkNote);
+      }
     }
+    const preservedMessage = preservedGifCount
+      ? ' GIF animation was preserved for ' + preservedGifCount + ' file' + (preservedGifCount === 1 ? '' : 's') + '; background cleanup was skipped for those files.'
+      : '';
+    flowerPhotoForm.reset();
+    flowerUploadInput.value = '';
+    flowerSelectedFile.textContent = 'Choose one JPG, PNG, WEBP, or GIF · up to 10 MB';
+    flowerUploadBtn.textContent = 'Choose a flower photo';
+    showFlowerEditor('choices');
+    setFlowerStatus('Flower and note posted' + (sharedServer ? ' to the shared display.' : ' for this visit only.') + preservedMessage, sharedServer ? '' : 'local');
   } catch (error) {
     console.error('Flower photo upload failed:', error);
     setFlowerStatus(error.message || 'Flower photos could not be uploaded. Please try again.', 'error');
   } finally {
+    postFlowerPhotoBtn.disabled = false;
     flowerUploadBtn.disabled = false;
-    flowerUploadInput.value = '';
   }
 });
 
@@ -1470,7 +1771,7 @@ function readFileAsDataUrl(file) {
           setNotesState(json.notes);
         }
         if (json && (Array.isArray(json.flowerImages) || Object.prototype.hasOwnProperty.call(json, 'flowerLink'))) {
-          setFlowerContent(json.flowerImages || [], json.flowerLink || '');
+          setFlowerContent(json.flowerImages || [], json.flowerLink || '', json.flowerNotes || {}, json.flowerLinkNote || '');
         }
         const norm = { 0: [], 1: [], 2: [] };
         if (json && json.galleryState) {
@@ -1526,8 +1827,15 @@ function readFileAsDataUrl(file) {
           if (s && (Array.isArray(s.flowerImages) || Object.prototype.hasOwnProperty.call(s, 'flowerLink'))) {
             const nextFlowerImages = Array.isArray(s.flowerImages) ? s.flowerImages : [];
             const nextFlowerLink = normalizeCanvaLink(s.flowerLink || '');
-            if (JSON.stringify(nextFlowerImages) !== JSON.stringify(flowerImageUrls) || nextFlowerLink !== flowerLink) {
-              setFlowerContent(nextFlowerImages, nextFlowerLink);
+            const nextFlowerNotes = s.flowerNotes && typeof s.flowerNotes === 'object' ? s.flowerNotes : {};
+            const nextFlowerLinkNote = typeof s.flowerLinkNote === 'string' ? s.flowerLinkNote : '';
+            if (
+              JSON.stringify(nextFlowerImages) !== JSON.stringify(flowerImageUrls)
+              || nextFlowerLink !== flowerLink
+              || JSON.stringify(nextFlowerNotes) !== JSON.stringify(flowerNotes)
+              || nextFlowerLinkNote !== flowerLinkNote
+            ) {
+              setFlowerContent(nextFlowerImages, nextFlowerLink, nextFlowerNotes, nextFlowerLinkNote);
             }
           }
           if (s && s.galleryState) {

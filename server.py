@@ -155,7 +155,9 @@ DEFAULT_STATE = {
     'musicTracks': [],
     'notes': [],
     'flowerImages': [],
+    'flowerNotes': {},
     'flowerLink': None,
+    'flowerLinkNote': '',
 }
 
 
@@ -264,8 +266,23 @@ def normalize_state(state):
         and os.path.splitext(urlsplit(image).path)[1].lower() in ALLOWED_FLOWER_IMAGE_EXTENSIONS
     ]
 
+    flower_notes = state.get('flowerNotes', {})
+    if not isinstance(flower_notes, dict):
+        flower_notes = {}
+    state['flowerNotes'] = {
+        image: flower_notes[image].strip()[:500]
+        for image in state['flowerImages']
+        if isinstance(flower_notes.get(image), str) and flower_notes[image].strip()
+    }
+
     flower_link = state.get('flowerLink')
     state['flowerLink'] = flower_link if is_allowed_canva_link(flower_link) else None
+    flower_link_note = state.get('flowerLinkNote', '')
+    state['flowerLinkNote'] = (
+        flower_link_note.strip()[:500]
+        if state['flowerLink'] and isinstance(flower_link_note, str)
+        else ''
+    )
     return state
 
 
@@ -565,17 +582,120 @@ def save_flower_link():
     link = data.get('url')
     if not is_allowed_canva_link(link):
         return jsonify({'error': 'Paste a valid HTTPS Canva link or embed link.'}), 400
+    note = data.get('note', '')
+    if not isinstance(note, str) or not note.strip() or len(note) > 500:
+        return jsonify({'error': 'Write a flower note (up to 500 characters) before posting.'}), 400
 
     STATE['flowerLink'] = link
+    STATE['flowerLinkNote'] = note.strip()
     save_state()
-    return jsonify({'ok': True, 'flowerLink': STATE['flowerLink']})
+    return jsonify({
+        'ok': True,
+        'flowerLink': STATE['flowerLink'],
+        'flowerLinkNote': STATE['flowerLinkNote'],
+    })
 
 
 @app.route('/api/flower-link', methods=['DELETE'])
 def remove_flower_link():
     STATE['flowerLink'] = None
+    STATE['flowerLinkNote'] = ''
     save_state()
-    return jsonify({'ok': True, 'flowerLink': None})
+    return jsonify({'ok': True, 'flowerLink': None, 'flowerLinkNote': ''})
+
+
+@app.route('/api/flower-upload-url', methods=['POST'])
+def create_flower_upload_url():
+    if not SUPABASE_ENABLED:
+        return jsonify({
+            'error': 'Direct flower uploads require Supabase.',
+            'localFallback': True,
+        }), 501
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Choose a flower image to upload.'}), 400
+
+    filename = secure_filename(data.get('filename') or '')
+    extension = os.path.splitext(filename)[1].lower()
+    if not filename or extension not in ALLOWED_FLOWER_IMAGE_EXTENSIONS:
+        return jsonify({'error': 'Choose a JPG, PNG, WEBP, or GIF image.'}), 400
+
+    file_size = data.get('size')
+    if isinstance(file_size, bool) or not isinstance(file_size, int) or not 0 < file_size <= 10 * 1024 * 1024:
+        return jsonify({'error': 'Flower images must be between 1 byte and 10 MB.'}), 413
+    note = data.get('note', '')
+    if not isinstance(note, str) or not note.strip() or len(note) > 500:
+        return jsonify({'error': 'Write a flower note (up to 500 characters) before posting.'}), 400
+
+    object_path = f'flowers/{uuid.uuid4().hex}-{filename}'
+    encoded_path = quote(object_path, safe='/')
+    signed = supabase_request(
+        f'/storage/v1/object/upload/sign/{SUPABASE_BUCKET}/{encoded_path}',
+        method='POST',
+        payload={},
+    )
+    signed_path = signed.get('url') if isinstance(signed, dict) else None
+    if not isinstance(signed_path, str) or not signed_path:
+        raise SupabaseUnavailable('Supabase did not return a signed flower upload URL.')
+
+    signed_path = signed_path.lstrip('/')
+    if not signed_path.startswith('object/upload/sign/'):
+        raise SupabaseUnavailable('Supabase returned an invalid flower upload URL.')
+
+    return jsonify({
+        'signedUrl': f'{SUPABASE_URL}/storage/v1/{signed_path}',
+        'path': object_path,
+    })
+
+
+@app.route('/api/flower-upload-complete', methods=['POST'])
+def complete_flower_upload():
+    if not SUPABASE_ENABLED:
+        return jsonify({'error': 'Shared flower storage is unavailable.'}), 503
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'The uploaded flower details are missing.'}), 400
+
+    object_path = data.get('path')
+    if not isinstance(object_path, str) or not object_path.startswith('flowers/'):
+        return jsonify({'error': 'The uploaded flower path is invalid.'}), 400
+
+    filename = object_path[len('flowers/'):]
+    if (
+        not filename
+        or filename != os.path.basename(filename)
+        or not re.fullmatch(r'[0-9a-f]{32}-[A-Za-z0-9_.-]+', filename)
+    ):
+        return jsonify({'error': 'The uploaded flower path is invalid.'}), 400
+
+    extension = os.path.splitext(filename)[1].lower()
+    if extension not in ALLOWED_FLOWER_IMAGE_EXTENSIONS:
+        return jsonify({'error': 'Choose a JPG, PNG, WEBP, or GIF image.'}), 400
+
+    note = data.get('note', '')
+    if not isinstance(note, str) or not note.strip() or len(note) > 500:
+        return jsonify({'error': 'Write a flower note (up to 500 characters) before posting.'}), 400
+
+    image_url = f'{SUPABASE_STORAGE_PUBLIC_PREFIX}{quote(object_path, safe="/")}'
+    flower_images = STATE.setdefault('flowerImages', [])
+    if image_url not in flower_images:
+        flower_images.append(image_url)
+    flower_notes = STATE.setdefault('flowerNotes', {})
+    if not isinstance(flower_notes, dict):
+        flower_notes = {}
+        STATE['flowerNotes'] = flower_notes
+    if note.strip():
+        flower_notes[image_url] = note.strip()
+    save_state()
+
+    return jsonify({
+        'ok': True,
+        'image': image_url,
+        'flowerImages': flower_images,
+        'flowerNotes': flower_notes,
+    })
 
 
 @app.route('/api/upload/flower', methods=['POST'])
@@ -595,14 +715,29 @@ def upload_flower_image():
     if file_size > 10 * 1024 * 1024:
         return jsonify({'error': 'Flower images must be 10 MB or smaller.'}), 413
 
+    note = request.form.get('note', '')
+    if not note.strip() or len(note) > 500:
+        return jsonify({'error': 'Write a flower note (up to 500 characters) before posting.'}), 400
+
     image_url = store_uploaded_file(
         file, 'flowers', filename, FLOWER_UPLOAD_DIR, '/uploads/flowers/'
     )
     if not isinstance(STATE.get('flowerImages'), list):
         STATE['flowerImages'] = []
     STATE['flowerImages'].append(image_url)
+    flower_notes = STATE.setdefault('flowerNotes', {})
+    if not isinstance(flower_notes, dict):
+        flower_notes = {}
+        STATE['flowerNotes'] = flower_notes
+    if note.strip():
+        flower_notes[image_url] = note.strip()
     save_state()
-    return jsonify({'ok': True, 'image': image_url, 'flowerImages': STATE['flowerImages']})
+    return jsonify({
+        'ok': True,
+        'image': image_url,
+        'flowerImages': STATE['flowerImages'],
+        'flowerNotes': flower_notes,
+    })
 
 
 @app.route('/api/remove-flower', methods=['POST'])
@@ -622,10 +757,17 @@ def remove_flower_image():
     flower_images = STATE.get('flowerImages', [])
     if image_url in flower_images:
         STATE['flowerImages'] = [image for image in flower_images if image != image_url]
+        flower_notes = STATE.setdefault('flowerNotes', {})
+        if isinstance(flower_notes, dict):
+            flower_notes.pop(image_url, None)
         delete_stored_file(image_url, FLOWER_UPLOAD_DIR, prefix)
         save_state()
 
-    return jsonify({'ok': True, 'flowerImages': STATE.get('flowerImages', [])})
+    return jsonify({
+        'ok': True,
+        'flowerImages': STATE.get('flowerImages', []),
+        'flowerNotes': STATE.get('flowerNotes', {}),
+    })
 
 
 @app.route('/api/remove-image', methods=['POST'])

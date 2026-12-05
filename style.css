@@ -1035,9 +1035,24 @@ main {
   margin: 0 auto;
 }
 
+.modal-content iframe {
+  display: block;
+  width: 100%;
+  height: min(68vh, 620px);
+  border: 0;
+  border-radius: 20px;
+  background: #fff8fb;
+}
+
+.modal-content iframe[hidden],
+.modal-content img[hidden] {
+  display: none !important;
+}
+
 .modal-caption {
   margin: 0.85rem 0 0;
   color: #7b5164;
+  white-space: pre-wrap;
 }
 
 .gallery-popup .popup-title {
@@ -2330,7 +2345,8 @@ main {
 }
 
 .notes-form textarea,
-.flower-link-form textarea {
+.flower-link-form textarea,
+.flower-note-input {
   width: 100%;
   min-width: 0;
   padding: 1rem 1.1rem;
@@ -2344,7 +2360,8 @@ main {
 }
 
 .notes-form textarea:focus,
-.flower-link-form textarea:focus {
+.flower-link-form textarea:focus,
+.flower-note-input:focus {
   outline: none;
   border-color: #ce7aab;
   box-shadow: 0 0 0 4px rgba(255, 214, 228, 0.48);
@@ -2448,42 +2465,104 @@ main {
   text-align: center;
 }
 
-/* Canva link preview and imported flower images */
-.flower-tools {
-  display: grid;
-  gap: 0.75rem;
-  margin: 1rem 0 0.25rem;
-}
-
+/* Flower upload choices and saved flower cards */
 .flower-editor {
   margin-top: 1rem;
+}
+
+.flower-editor-toggle {
+  width: 100%;
+  min-height: 3.3rem;
+  font-size: 1.04rem;
+}
+
+.flower-editor-panel {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.8rem;
+  padding: 1rem;
+  border: 1px solid rgba(216, 145, 177, 0.32);
+  border-radius: 22px;
+  background: rgba(255, 250, 253, 0.78);
+  box-shadow: 0 12px 30px rgba(158, 104, 139, 0.08);
+}
+
+.flower-editor-panel[hidden],
+.flower-upload-choices[hidden],
+.flower-post-form[hidden] {
+  display: none !important;
+}
+
+.flower-upload-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.flower-choice-button {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4rem;
   padding: 0.9rem 1rem;
-  border: 1px solid rgba(216, 145, 177, 0.3);
-  border-radius: 20px;
-  background: rgba(255, 250, 253, 0.64);
-}
-
-.flower-editor summary {
-  color: #8b4169;
+  border: 1px solid rgba(216, 145, 177, 0.42);
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #863d64;
+  font: inherit;
   font-weight: 700;
+  text-align: left;
   cursor: pointer;
-  list-style-position: inside;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.flower-editor summary:focus-visible {
-  outline: 3px solid rgba(211, 113, 158, 0.5);
-  outline-offset: 4px;
-  border-radius: 6px;
+.flower-choice-button:hover {
+  transform: translateY(-2px);
+  border-color: rgba(201, 86, 139, 0.7);
+  box-shadow: 0 10px 22px rgba(158, 104, 139, 0.13);
 }
 
-.flower-sharing-note {
-  margin: 0;
+.flower-choice-button span {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #fbe8f1;
+  font-size: 1.25rem;
+}
+
+.flower-post-form {
+  display: grid;
+  gap: 0.8rem;
 }
 
 .flower-upload-row {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.flower-sharing-note,
+.flower-processing-hint {
+  margin: 0;
+  color: #806b7a;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.flower-note-label,
+.flower-link-form label {
+  color: #75405e;
+  font-weight: 700;
+}
+
+.flower-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
@@ -2508,7 +2587,39 @@ main {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: contain;
-  background: rgba(255, 250, 253, 0.72);
+  background: transparent;
+}
+
+.flower-preview-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.flower-preview-btn:focus-visible,
+.flower-design-preview:focus-visible {
+  outline: 3px solid rgba(211, 113, 158, 0.72);
+  outline-offset: 3px;
+  border-radius: 16px;
+}
+
+.flower-design-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.7rem;
+  margin: 0.6rem 0.35rem 0.2rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgba(216, 145, 177, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 250, 253, 0.86);
+  color: #a33f79;
+  font: inherit;
+  font-weight: 700;
+  cursor: zoom-in;
 }
 
 .flower-embed-card {
@@ -2550,6 +2661,14 @@ main {
   .flower-embed-frame,
   .flower-embed-frame iframe {
     min-height: 250px;
+  }
+
+  .flower-upload-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .flower-form-actions > button {
+    flex: 1 1 100%;
   }
 }
 

@@ -277,23 +277,43 @@
               <h2 id="flowersPopupTitle">Flowers for You 🌷</h2>
             </div>
             <div class="flower-display" id="flowerDisplay" aria-live="polite"></div>
-            <details class="flower-editor">
-              <summary>Add or update the flowers</summary>
-              <div class="flower-tools">
-                <form class="flower-link-form" id="flowerLinkForm">
-                  <label for="flowerLinkInput">Add a Canva share or embed link</label>
-                  <textarea id="flowerLinkInput" name="flowerLink" rows="2" maxlength="2000" placeholder="Paste your Canva link or embed code here"></textarea>
-                  <button class="primary-btn" id="saveFlowerLinkBtn" type="submit">Save Canva Link</button>
-                </form>
-                <p class="flower-sharing-note">Use a Canva Embed link for an in-page preview. Make sure the Canva sharing settings allow the people who should see it.</p>
-                <div class="flower-upload-row">
-                  <input type="file" id="flowerUploadInput" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple hidden />
-                  <button class="secondary-btn" id="uploadFlowerBtn" type="button">Upload flower photos</button>
-                  <span class="flower-upload-hint">JPG, PNG, WEBP, or GIF · up to 10 MB each</span>
+            <section class="flower-editor" aria-label="Add a flower">
+              <button class="primary-btn flower-editor-toggle" id="flowerEditorToggle" type="button" aria-expanded="false" aria-controls="flowerEditorPanel">＋ Upload flower</button>
+              <div class="flower-editor-panel" id="flowerEditorPanel" hidden>
+                <div class="flower-upload-choices" id="flowerUploadChoices">
+                  <button class="flower-choice-button" id="flowerPhotoChoice" type="button"><span aria-hidden="true">📷</span> Upload a flower photo</button>
+                  <button class="flower-choice-button" id="flowerLinkChoice" type="button"><span aria-hidden="true">🔗</span> Add a Canva link</button>
                 </div>
+
+                <form class="flower-post-form" id="flowerPhotoForm" hidden>
+                  <div class="flower-upload-row">
+                    <input type="file" id="flowerUploadInput" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" hidden />
+                    <button class="secondary-btn" id="uploadFlowerBtn" type="button">Choose a flower photo</button>
+                    <span class="flower-upload-hint" id="flowerSelectedFile" aria-live="polite">Choose one JPG, PNG, WEBP, or GIF · up to 10 MB</span>
+                  </div>
+                  <label class="flower-note-label" for="flowerNoteInput">Write a note for this flower</label>
+                  <textarea id="flowerNoteInput" class="flower-note-input" rows="3" maxlength="500" placeholder="Your note will appear when someone clicks the flower" required></textarea>
+                  <p class="flower-processing-hint">Background cleanup runs on this device. First use downloads a cut-out model (about 219 MB), which your browser caches. GIF animation and images that already have transparency are kept as-is.</p>
+                  <div class="flower-form-actions">
+                    <button class="primary-btn" id="postFlowerPhotoBtn" type="submit">Post flower</button>
+                    <button class="secondary-btn" type="button" data-flower-editor-back>Back</button>
+                  </div>
+                </form>
+
+                <form class="flower-post-form flower-link-form" id="flowerLinkForm" hidden>
+                  <label for="flowerLinkInput">Paste the Canva share or embed link</label>
+                  <textarea id="flowerLinkInput" name="flowerLink" rows="2" maxlength="2000" placeholder="Paste your Canva link or embed code here" required></textarea>
+                  <label for="flowerLinkNoteInput">Write a note for this flower</label>
+                  <textarea id="flowerLinkNoteInput" name="flowerLinkNote" rows="3" maxlength="500" placeholder="Your note will appear when someone opens the flower" required></textarea>
+                  <p class="flower-sharing-note">Use a Canva Embed link and allow access for the people who should see it.</p>
+                  <div class="flower-form-actions">
+                    <button class="primary-btn" id="saveFlowerLinkBtn" type="submit">Post flower</button>
+                    <button class="secondary-btn" type="button" data-flower-editor-back>Back</button>
+                  </div>
+                </form>
                 <p class="flower-status" id="flowerStatus" role="status" aria-live="polite"></p>
               </div>
-            </details>
+            </section>
           </section>
         </div>
       </div>
@@ -303,8 +323,9 @@
     <div class="modal" id="imageModal" aria-hidden="true">
       <div class="modal-backdrop"></div>
       <div class="modal-content">
-        <button class="modal-close" aria-label="Close image view">×</button>
+        <button class="modal-close" type="button" aria-label="Close image view">×</button>
         <img id="modalImage" src="" alt="Large view" />
+        <iframe id="modalFrame" title="Expanded flower design" hidden allowfullscreen></iframe>
         <p class="modal-caption">Click outside or press close to return.</p>
       </div>
     </div>
