@@ -9,10 +9,15 @@ from urllib.parse import urlsplit
 app = Flask(__name__, static_folder='.', static_url_path='', template_folder='.')
 app.config['MAX_CONTENT_LENGTH'] = 33 * 1024 * 1024
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads')
-MUSIC_UPLOAD_DIR = os.path.join(BASE_DIR, 'music', 'uploads')
+VERCEL_RUNTIME = os.environ.get('VERCEL') == '1'
+# Vercel's deployed files are read-only. Keep runtime-generated files under
+# /tmp there, while preserving the existing project folders for local use.
+WRITABLE_DIR = os.path.join('/tmp', 'dev-for') if VERCEL_RUNTIME else BASE_DIR
+UPLOAD_DIR = os.path.join(WRITABLE_DIR, 'uploads')
+MUSIC_DIR = os.path.join(BASE_DIR, 'music')
+MUSIC_UPLOAD_DIR = os.path.join(WRITABLE_DIR, 'music', 'uploads')
 FLOWER_UPLOAD_DIR = os.path.join(UPLOAD_DIR, 'flowers')
-DATA_DIR = os.path.join(BASE_DIR, 'data')
+DATA_DIR = os.path.join(WRITABLE_DIR, 'data')
 STATE_FILE = os.path.join(DATA_DIR, 'state.json')
 ALLOWED_MUSIC_EXTENSIONS = {'.mp3', '.wav', '.ogg', '.m4a', '.aac'}
 ALLOWED_FLOWER_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
@@ -437,7 +442,10 @@ def remove_image():
 @app.route('/music/<path:filename>')
 def music_file(filename):
     mimetype = AUDIO_MIME_TYPES.get(os.path.splitext(filename)[1].lower())
-    return send_from_directory(os.path.join(BASE_DIR, 'music'), filename, mimetype=mimetype)
+    if filename.startswith('uploads/'):
+        uploaded_name = filename[len('uploads/'):]
+        return send_from_directory(MUSIC_UPLOAD_DIR, uploaded_name, mimetype=mimetype)
+    return send_from_directory(MUSIC_DIR, filename, mimetype=mimetype)
 
 
 @app.route('/uploads/<path:filename>')
