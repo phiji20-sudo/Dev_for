@@ -1,0 +1,2560 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+body {
+    position: relative;
+    display: block;
+
+    font-family: Georgia, "Times New Roman", serif;
+
+    background:
+        radial-gradient(
+            circle at 20% 20%,
+            white,
+            transparent 25%
+        ),
+        radial-gradient(
+            circle at 80% 30%,
+            white,
+            transparent 25%
+        ),
+        linear-gradient(
+            135deg,
+            #fff9fc,
+            #ffe7f0,
+            #ffd5e6
+        );
+
+    background-color: #ffe7f0;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+}
+
+.stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    width: 1738px;
+    height: 977px;
+
+    overflow: hidden;
+
+    transform-origin: top left;
+
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+
+.design-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    width: 1920px;
+    height: 1080px;
+
+    transform: scale(.9052083333, .9046296296);
+    transform-origin: top left;
+}
+
+.back-home-btn {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+    z-index: 9999999;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 150px;
+    min-height: 54px;
+    padding: 0 22px;
+
+    border: 1px solid rgba(255, 255, 255, .95);
+    border-radius: 50px;
+    color: #b54c79;
+    background: rgba(255, 255, 255, .94);
+    box-shadow: 0 8px 22px rgba(186, 88, 130, .22);
+
+    font: 700 18px/1 Arial, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: opacity .22s ease, visibility .22s ease, transform .22s ease, background .22s ease;
+}
+
+.back-home-btn:hover {
+    background: #fff;
+    box-shadow: 0 11px 26px rgba(186, 88, 130, .3);
+}
+
+.back-home-btn:active {
+    transform: scale(.97);
+}
+
+.back-home-btn.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px);
+}
+
+.back-home-btn:focus-visible {
+    outline: 3px solid #d75d90;
+    outline-offset: 4px;
+}
+
+
+/* =========================================================
+   MAIN SCENE
+========================================================= */
+
+.scene {
+    position: relative;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: hidden;
+}
+
+
+/* =========================================================
+   BACKGROUND PARTICLES
+========================================================= */
+
+.background {
+    position: absolute;
+
+    inset: 0;
+
+    pointer-events: none;
+
+    z-index: 1;
+}
+
+.background span {
+    position: absolute;
+    top: 0;
+
+    width: 7px;
+    height: 7px;
+
+    background: white;
+
+    border-radius: 50%;
+
+    animation: floatParticle 12s linear infinite;
+}
+
+.background span:nth-child(1) {
+    left: 5%;
+}
+
+.background span:nth-child(2) {
+    left: 17%;
+    animation-delay: 2s;
+}
+
+.background span:nth-child(3) {
+    left: 30%;
+    animation-delay: 4s;
+}
+
+.background span:nth-child(4) {
+    left: 43%;
+    animation-delay: 1s;
+}
+
+.background span:nth-child(5) {
+    left: 58%;
+    animation-delay: 3s;
+}
+
+.background span:nth-child(6) {
+    left: 72%;
+    animation-delay: 5s;
+}
+
+.background span:nth-child(7) {
+    left: 85%;
+    animation-delay: 2s;
+}
+
+.background span:nth-child(8) {
+    left: 95%;
+    animation-delay: 4s;
+}
+
+@keyframes floatParticle {
+
+    0% {
+        transform: translateY(1188px);
+        opacity: 0;
+    }
+
+    30% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translateY(-108px);
+        opacity: 0;
+    }
+}
+
+
+/* =========================================================
+   ROMANTIC BACKGROUND IMAGE
+========================================================= */
+
+.bg-image {
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    background-image:
+        url("./assets/background.webp");
+
+    background-size: cover;
+
+    background-position: center;
+
+    background-repeat: no-repeat;
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform: scale(1.05);
+
+    transition:
+        opacity 1.5s ease,
+        transform 2s ease,
+        visibility 1.5s ease;
+
+    pointer-events: none;
+
+    z-index: 0;
+}
+
+.bg-image.show {
+    opacity: 1;
+
+    visibility: visible;
+
+    transform: scale(1);
+}
+
+
+/* =========================================================
+   CIRCULAR PHOTO ORBIT GALLERY
+========================================================= */
+
+.orbit-gallery {
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 650px;
+    height: 650px;
+
+    transform:
+        translate(-50%, -50%)
+        scale(.5);
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    pointer-events: none;
+
+    z-index: 10;
+
+    transition:
+        opacity 1.2s ease,
+        transform 1.5s cubic-bezier(.16,1,.3,1),
+        visibility 1.2s ease;
+}
+
+
+/* =========================================================
+   SHOW ORBIT WHEN OPEN
+========================================================= */
+
+.scene.open .orbit-gallery {
+
+    opacity: 1;
+
+    visibility: visible;
+
+    transform:
+        translate(-50%, -50%)
+        scale(1);
+
+    animation:
+        galleryFloat
+        6s
+        ease-in-out
+        infinite;
+}
+
+
+/* =========================================================
+   GALLERY FLOAT
+========================================================= */
+
+@keyframes galleryFloat {
+
+    0%,
+    100% {
+        translate: 0 0;
+    }
+
+    50% {
+        translate: 0 -10px;
+    }
+}
+
+
+/* =========================================================
+   ORBIT RINGS
+========================================================= */
+
+.orbit-ring {
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    border-radius: 50%;
+
+    transform:
+        translate(-50%, -50%);
+
+    pointer-events: none;
+
+    z-index: 1;
+}
+
+
+/* BIG RING */
+
+.orbit-ring-1 {
+
+    width: 570px;
+    height: 570px;
+
+    border:
+        2px solid
+        rgba(255, 120, 180, .55);
+
+    box-shadow:
+        0 0 15px rgba(255, 120, 180, .4),
+        0 0 35px rgba(255, 120, 180, .25);
+
+    animation:
+        ringRotate1
+        18s
+        linear
+        infinite;
+}
+
+
+/* SMALL RING */
+
+.orbit-ring-2 {
+
+    width: 470px;
+    height: 470px;
+
+    border:
+        1px solid
+        rgba(255, 180, 215, .7);
+
+    box-shadow:
+        0 0 15px rgba(255, 160, 205, .3);
+
+    animation:
+        ringRotate2
+        12s
+        linear
+        infinite reverse;
+}
+
+
+@keyframes ringRotate1 {
+
+    from {
+        transform:
+            translate(-50%, -50%)
+            rotate(0deg);
+    }
+
+    to {
+        transform:
+            translate(-50%, -50%)
+            rotate(360deg);
+    }
+}
+
+
+@keyframes ringRotate2 {
+
+    from {
+        transform:
+            translate(-50%, -50%)
+            rotate(0deg);
+    }
+
+    to {
+        transform:
+            translate(-50%, -50%)
+            rotate(360deg);
+    }
+}
+
+
+/* =========================================================
+   ORBIT CENTER
+========================================================= */
+
+.orbit-center {
+
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 145px;
+    height: 145px;
+
+    transform:
+        translate(-50%, -50%);
+
+    border-radius: 50%;
+
+    background:
+        radial-gradient(
+            circle,
+            #fff,
+            #ffd5e6
+        );
+
+    border:
+        4px solid
+        rgba(255,255,255,.9);
+
+    box-shadow:
+        0 0 20px rgba(255, 105, 170, .5),
+        0 0 50px rgba(255, 120, 180, .35);
+
+    display: flex;
+
+    justify-content: center;
+    align-items: center;
+
+    z-index: 2;
+}
+
+
+.orbit-center span {
+
+    font-size: 55px;
+
+    animation:
+        centerHeart
+        2s
+        ease-in-out
+        infinite;
+}
+
+
+@keyframes centerHeart {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.18);
+    }
+}
+
+
+/* =========================================================
+   CIRCULAR PHOTOS
+========================================================= */
+
+.orbit-photo {
+
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 175px;
+    height: 175px;
+
+    padding: 5px;
+
+    border-radius: 50%;
+
+    background:
+        linear-gradient(
+            135deg,
+            #fff,
+            #ffafd0,
+            #e85f98
+        );
+
+    box-shadow:
+        0 8px 25px rgba(170, 60, 110, .3),
+        0 0 18px rgba(255, 120, 180, .4);
+
+    opacity: 0;
+
+    overflow: hidden;
+
+    z-index: 3;
+
+    pointer-events: none;
+}
+
+
+.orbit-photo img {
+
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    border-radius: 50%;
+
+    object-fit: cover;
+
+    border:
+        3px solid
+        white;
+
+    box-shadow:
+        inset 0 0 15px
+        rgba(255,255,255,.5);
+}
+
+
+/* =========================================================
+   PHOTO POSITIONS
+========================================================= */
+
+.orbit-photo-1 {
+
+    transform:
+        translate(-50%, -50%)
+        translateY(-280px);
+}
+
+.orbit-photo-2 {
+
+    transform:
+        translate(-50%, -50%)
+        translate(198px, -198px);
+}
+
+.orbit-photo-3 {
+
+    transform:
+        translate(-50%, -50%)
+        translateX(280px);
+}
+
+.orbit-photo-4 {
+
+    transform:
+        translate(-50%, -50%)
+        translate(198px, 198px);
+}
+
+.orbit-photo-5 {
+
+    transform:
+        translate(-50%, -50%)
+        translateY(280px);
+}
+
+.orbit-photo-6 {
+
+    transform:
+        translate(-50%, -50%)
+        translate(-198px, 198px);
+}
+
+.orbit-photo-7 {
+
+    transform:
+        translate(-50%, -50%)
+        translateX(-280px);
+}
+
+.orbit-photo-8 {
+
+    transform:
+        translate(-50%, -50%)
+        translate(-198px, -198px);
+}
+
+
+/* =========================================================
+   ORBITING PHOTOS
+========================================================= */
+
+.scene.open .orbit-photo {
+
+    opacity: 1;
+
+    pointer-events: auto;
+
+    cursor: zoom-in;
+
+    animation:
+        photoOrbit
+        18s
+        linear
+        infinite;
+}
+
+
+.scene.open .orbit-photo-1 {
+    animation-delay: 0s;
+}
+
+.scene.open .orbit-photo-2 {
+    animation-delay: -2.25s;
+}
+
+.scene.open .orbit-photo-3 {
+    animation-delay: -4.5s;
+}
+
+.scene.open .orbit-photo-4 {
+    animation-delay: -6.75s;
+}
+
+.scene.open .orbit-photo-5 {
+    animation-delay: -9s;
+}
+
+.scene.open .orbit-photo-6 {
+    animation-delay: -11.25s;
+}
+
+.scene.open .orbit-photo-7 {
+    animation-delay: -13.5s;
+}
+
+.scene.open .orbit-photo-8 {
+    animation-delay: -15.75s;
+}
+
+
+/* =========================================================
+   ORBIT ANIMATION
+========================================================= */
+
+@keyframes photoOrbit {
+
+    0% {
+
+        transform:
+            translate(-50%, -50%)
+            rotate(0deg)
+            translateY(-280px)
+            rotate(0deg);
+    }
+
+    25% {
+
+        transform:
+            translate(-50%, -50%)
+            rotate(90deg)
+            translateY(-280px)
+            rotate(-90deg);
+    }
+
+    50% {
+
+        transform:
+            translate(-50%, -50%)
+            rotate(180deg)
+            translateY(-280px)
+            rotate(-180deg);
+    }
+
+    75% {
+
+        transform:
+            translate(-50%, -50%)
+            rotate(270deg)
+            translateY(-280px)
+            rotate(-270deg);
+    }
+
+    100% {
+
+        transform:
+            translate(-50%, -50%)
+            rotate(360deg)
+            translateY(-280px)
+            rotate(-360deg);
+    }
+}
+
+
+/* =========================================================
+   ORBIT HEARTS
+========================================================= */
+
+.orbit-heart {
+
+    position: absolute;
+
+    color: white;
+
+    font-size: 32px;
+
+    text-shadow:
+        0 0 10px #ff78ae,
+        0 0 20px #ff78ae;
+
+    z-index: 4;
+
+    animation:
+        orbitHeartFloat
+        3s
+        ease-in-out
+        infinite;
+}
+
+
+.orbit-heart-1 {
+
+    left: 48%;
+    top: 2%;
+}
+
+.orbit-heart-2 {
+
+    right: 3%;
+    top: 45%;
+
+    animation-delay: .7s;
+}
+
+.orbit-heart-3 {
+
+    left: 4%;
+    top: 47%;
+
+    animation-delay: 1.2s;
+}
+
+.orbit-heart-4 {
+
+    left: 48%;
+    bottom: 1%;
+
+    animation-delay: 1.8s;
+}
+
+
+@keyframes orbitHeartFloat {
+
+    0%,
+    100% {
+
+        transform:
+            translateY(0)
+            scale(1);
+
+        opacity: .7;
+    }
+
+    50% {
+
+        transform:
+            translateY(-15px)
+            scale(1.2);
+
+        opacity: 1;
+    }
+}
+
+
+/* =========================================================
+   ENVELOPE
+========================================================= */
+
+.envelope-wrapper {
+
+    position: absolute;
+
+    left: 50%;
+
+    top: 54%;
+
+    width: 440px;
+    height: 275px;
+
+    transform:
+        translate(-50%, -50%);
+
+    z-index: 20;
+
+    transition: 1s ease;
+}
+
+
+.envelope {
+
+    position: relative;
+
+    width: 100%;
+    height: 100%;
+}
+
+
+/* =========================================================
+   ENVELOPE BODY
+========================================================= */
+
+.envelope-body {
+
+    position: absolute;
+
+    inset: 0;
+
+    background:
+        linear-gradient(
+            145deg,
+            #ffc9dd,
+            #f58db5
+        );
+
+    border-radius: 18px;
+
+    border: 2px solid white;
+
+    overflow: hidden;
+
+    z-index: 20;
+
+    box-shadow:
+        0 25px 35px rgba(190, 70, 120, .25);
+}
+
+
+/* =========================================================
+   ENVELOPE FOLDS
+========================================================= */
+
+.fold-left {
+
+    position: absolute;
+
+    left: 0;
+    bottom: 0;
+
+    width: 0;
+    height: 0;
+
+    border-left:
+        220px solid transparent;
+
+    border-bottom:
+        150px solid rgba(255,255,255,.16);
+}
+
+
+.fold-right {
+
+    position: absolute;
+
+    right: 0;
+    bottom: 0;
+
+    width: 0;
+    height: 0;
+
+    border-right:
+        220px solid transparent;
+
+    border-bottom:
+        150px solid rgba(255,255,255,.12);
+}
+
+
+/* =========================================================
+   ENVELOPE FLAP
+========================================================= */
+
+.envelope-flap {
+
+    position: absolute;
+
+    left: 0;
+    top: 0;
+
+    width: 100%;
+    height: 62%;
+
+    background:
+        linear-gradient(
+            135deg,
+            #ffd7e6,
+            #ffafd0
+        );
+
+    clip-path:
+        polygon(
+            0 0,
+            100% 0,
+            50% 100%
+        );
+
+    transform-origin:
+        top center;
+
+    z-index: 30;
+
+    transition: 1s ease;
+}
+
+
+/* =========================================================
+   HEART LOCK
+========================================================= */
+
+.seal {
+
+    position: absolute;
+
+    left: 50%;
+    top: 48%;
+
+    width: 60px;
+    height: 60px;
+
+    display: flex;
+
+    justify-content: center;
+    align-items: center;
+
+    background: white;
+
+    border-radius: 50%;
+
+    font-size: 28px;
+
+    transform:
+        translate(-50%, -50%);
+
+    z-index: 40;
+
+    transition: .5s ease;
+}
+
+
+/* =========================================================
+   LETTER
+========================================================= */
+
+.letter {
+
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 430px;
+
+    height: 550px;
+
+    padding: 25px;
+
+    background:
+        rgba(255,255,255,.97);
+
+    border-radius: 20px;
+
+    border:
+        1px solid #efb1c9;
+
+    box-shadow:
+        0 25px 60px rgba(160,70,110,.2);
+
+    transform:
+        translate(-50%, 80px)
+        scale(.8);
+
+    opacity: 0;
+
+    z-index: 50;
+
+    transition:
+        1s cubic-bezier(.16,1,.3,1);
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    pointer-events: auto;
+
+    touch-action: pan-y;
+
+    overscroll-behavior: contain;
+
+    -webkit-overflow-scrolling: touch;
+
+    scroll-behavior: smooth;
+
+    scrollbar-width: auto;
+
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   LETTER SCROLLBAR
+========================================================= */
+
+.letter::-webkit-scrollbar {
+
+    width: 8px;
+}
+
+.letter::-webkit-scrollbar-track {
+
+    background:
+        rgba(255, 220, 233, .4);
+
+    border-radius: 10px;
+}
+
+.letter::-webkit-scrollbar-thumb {
+
+    background: #e89ab8;
+
+    border-radius: 10px;
+}
+
+.letter::-webkit-scrollbar-thumb:hover {
+
+    background: #d8759b;
+}
+
+
+/* =========================================================
+   LETTER CONTENT
+========================================================= */
+
+.letter-content {
+
+    position: relative;
+
+    z-index: 2;
+
+    width: 100%;
+
+    height: auto;
+
+    min-height: 100%;
+
+    padding:
+        25px
+        20px
+        35px
+        20px;
+
+    box-sizing: border-box;
+
+    border:
+        1px solid #efbfd1;
+
+    border-radius: 14px;
+
+    background:
+        rgba(255,255,255,.15);
+}
+
+
+/* =========================================================
+   LETTER HEART
+========================================================= */
+
+.letter-heart {
+
+    text-align: center;
+
+    font-size: 28px;
+
+    margin-bottom: 8px;
+}
+
+
+/* =========================================================
+   LETTER TITLE
+========================================================= */
+
+.letter h1 {
+
+    text-align: center;
+
+    color: #d75d90;
+
+    margin-bottom: 25px;
+}
+
+
+/* =========================================================
+   LETTER TEXT
+========================================================= */
+
+.letter p {
+
+    font-size: 17px;
+
+    line-height: 1.7;
+
+    margin-bottom: 25px;
+
+    word-wrap: break-word;
+
+    overflow-wrap: break-word;
+}
+
+
+/* =========================================================
+   SIGNATURE
+========================================================= */
+
+.signature {
+
+    text-align: right;
+
+    font-style: italic;
+
+    margin-top: 10px;
+
+    padding-right: 10px;
+
+    padding-bottom: 10px;
+}
+
+
+/* =========================================================
+   OPEN ANIMATION
+========================================================= */
+
+.scene.open .envelope-wrapper {
+
+    transform:
+        translate(-50%, 5%)
+        scale(.8);
+}
+
+
+.scene.open .envelope-flap {
+
+    transform:
+        rotateX(180deg);
+
+    z-index: 10;
+}
+
+
+.scene.open .seal {
+
+    opacity: 0;
+
+    transform:
+        translate(-50%, -50%)
+        scale(.2);
+}
+
+
+.scene.open .letter {
+
+    opacity: 1;
+
+    transform:
+        translate(-50%, -55%)
+        scale(1);
+}
+
+/* =========================================================
+   DECORATIONS
+========================================================= */
+
+.decorations {
+
+    position: absolute;
+
+    inset: 0;
+
+    pointer-events: none;
+
+    z-index: 60;
+}
+
+
+/* =========================================================
+   HEARTS
+========================================================= */
+
+.heart {
+
+    position: absolute;
+
+    opacity: 0;
+
+    font-size: 25px;
+}
+
+
+.scene.open .heart {
+
+    opacity: 1;
+
+    animation:
+        heartFloat
+        4s
+        ease-in-out
+        infinite;
+}
+
+
+.heart1 {
+
+    left: 20%;
+    top: 18%;
+}
+
+.heart2 {
+
+    right: 20%;
+    top: 20%;
+}
+
+.heart3 {
+
+    left: 15%;
+    bottom: 22%;
+}
+
+.heart4 {
+
+    right: 15%;
+    bottom: 23%;
+}
+
+
+@keyframes heartFloat {
+
+    0%,
+    100% {
+
+        transform:
+            translateY(0)
+            scale(1);
+    }
+
+    50% {
+
+        transform:
+            translateY(-20px)
+            scale(1.1);
+    }
+}
+
+
+/* =========================================================
+   BALLOONS
+========================================================= */
+
+.balloon {
+
+    position: absolute;
+
+    width: 50px;
+    height: 65px;
+
+    border-radius: 50%;
+
+    background:
+        linear-gradient(
+            145deg,
+            #ffbdd7,
+            #e96e9e
+        );
+
+    opacity: 0;
+}
+
+
+.scene.open .balloon {
+
+    opacity: 1;
+
+    animation:
+        balloonFloat
+        4s
+        ease-in-out
+        infinite;
+}
+
+
+.balloon::before {
+
+    content: "";
+
+    position: absolute;
+
+    left: 50%;
+    top: 100%;
+
+    width: 1px;
+    height: 50px;
+
+    background: #987080;
+}
+
+
+.balloon1 {
+
+    left: 7%;
+    top: 18%;
+}
+
+.balloon2 {
+
+    right: 7%;
+    top: 17%;
+
+    animation-delay: .5s !important;
+}
+
+.balloon3 {
+
+    left: 3%;
+    bottom: 25%;
+
+    animation-delay: 1s !important;
+}
+
+.balloon4 {
+
+    right: 3%;
+    bottom: 25%;
+
+    animation-delay: 1.5s !important;
+}
+
+
+@keyframes balloonFloat {
+
+    0%,
+    100% {
+
+        transform:
+            translateY(0);
+    }
+
+    50% {
+
+        transform:
+            translateY(-25px);
+    }
+}
+
+
+/* =========================================================
+   OLD PHOTO FRAMES
+========================================================= */
+
+.photo {
+
+    position: absolute;
+
+    width: 320px;
+    height: 320px;
+
+    padding: 0;
+
+    background: transparent;
+
+    border-radius: 6px;
+
+    box-shadow: none;
+
+    opacity: 0;
+
+    z-index: 60;
+
+    pointer-events: none;
+
+    overflow: visible;
+
+    box-sizing: border-box;
+}
+
+
+.photo-image {
+
+    display: block;
+
+    width: 200%;
+    height: 200%;
+
+    object-fit: contain;
+
+    position: relative;
+
+    z-index: 2;
+
+    border-radius: 3px;
+
+    mix-blend-mode: normal;
+
+    image-rendering: auto;
+}
+
+
+/* =========================================================
+   OLD PHOTO POSITIONS
+========================================================= */
+
+.photo1 {
+
+    left: -5%;
+    top: 1%;
+}
+
+.photo2 {
+
+    right: 9%;
+    top: 1%;
+}
+
+.photo3 {
+
+    left: -5%;
+    bottom: 20%;
+}
+
+.photo4 {
+
+    right: 9%;
+    bottom: 20%;
+}
+
+.photo5 {
+
+    left: 11%;
+    top: -5%;
+}
+
+.photo6 {
+
+    right: 25%;
+    top: -5%;
+}
+
+.photo7 {
+
+    left: 5%;
+    bottom: 44%;
+}
+
+.photo8 {
+
+    right: 20%;
+    bottom: 45%;
+}
+
+
+/* =========================================================
+   OLD PHOTO OPEN ANIMATION
+========================================================= */
+
+.scene.open .photo1 {
+
+    animation:
+        photo1Open 1s ease forwards,
+        photoFloat1 4s ease-in-out 1s infinite;
+}
+
+.scene.open .photo2 {
+
+    animation:
+        photo2Open 1s ease .2s forwards,
+        photoFloat2 5s ease-in-out 1.2s infinite;
+}
+
+.scene.open .photo3 {
+
+    animation:
+        photo3Open 1s ease .4s forwards,
+        photoFloat3 4.5s ease-in-out 1.4s infinite;
+}
+
+.scene.open .photo4 {
+
+    animation:
+        photo4Open 1s ease .6s forwards,
+        photoFloat4 5.2s ease-in-out 1.6s infinite;
+}
+
+.scene.open .photo5 {
+
+    animation:
+        photo5Open 1s ease .8s forwards,
+        photoFloat5 4.8s ease-in-out 1.8s infinite;
+}
+
+.scene.open .photo6 {
+
+    animation:
+        photo6Open 1s ease 1s forwards,
+        photoFloat6 5.5s ease-in-out 2s infinite;
+}
+
+.scene.open .photo7 {
+
+    animation:
+        photo7Open 1s ease 1.2s forwards,
+        photoFloat7 4.7s ease-in-out 2.2s infinite;
+}
+
+.scene.open .photo8 {
+
+    animation:
+        photo8Open 1s ease 1.4s forwards,
+        photoFloat8 5.3s ease-in-out 2.4s infinite;
+}
+
+
+/* =========================================================
+   PHOTO OPEN KEYFRAMES
+========================================================= */
+
+@keyframes photo1Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(-60px, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo2Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(60px, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo3Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(-50px, 120px)
+            scale(.60);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo4Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(50px, 120px)
+            scale(.60);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo5Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(0, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo6Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(0, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo7Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(0, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+@keyframes photo8Open {
+
+    0% {
+        opacity: 0;
+
+        transform:
+            translate(0, 100px)
+            scale(.65);
+    }
+
+    100% {
+        opacity: 1;
+
+        transform:
+            translate(0, 0)
+            scale(1);
+    }
+}
+
+
+/* =========================================================
+   OLD PHOTO FLOAT
+========================================================= */
+
+@keyframes photoFloat1 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(-2deg);
+    }
+
+    50% {
+        transform:
+            translate(0, -15px)
+            rotate(2deg);
+    }
+}
+
+
+@keyframes photoFloat2 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(2deg);
+    }
+
+    50% {
+        transform:
+            translate(-10px, -18px)
+            rotate(-2deg);
+    }
+}
+
+
+@keyframes photoFloat3 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(-1deg);
+    }
+
+    50% {
+        transform:
+            translate(12px, -14px)
+            rotate(2deg);
+    }
+}
+
+
+@keyframes photoFloat4 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(2deg);
+    }
+
+    50% {
+        transform:
+            translate(-12px, -16px)
+            rotate(-2deg);
+    }
+}
+
+
+@keyframes photoFloat5 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(-2deg);
+    }
+
+    50% {
+        transform:
+            translate(10px, 15px)
+            rotate(2deg);
+    }
+}
+
+
+@keyframes photoFloat6 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(1deg);
+    }
+
+    50% {
+        transform:
+            translate(-12px, 17px)
+            rotate(-2deg);
+    }
+}
+
+
+@keyframes photoFloat7 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(-2deg);
+    }
+
+    50% {
+        transform:
+            translate(14px, -12px)
+            rotate(2deg);
+    }
+}
+
+
+@keyframes photoFloat8 {
+
+    0%,
+    100% {
+        transform:
+            translate(0, 0)
+            rotate(2deg);
+    }
+
+    50% {
+        transform:
+            translate(-14px, -13px)
+            rotate(-2deg);
+    }
+}
+
+
+/* =========================================================
+   OLD PHOTO CLOSE
+========================================================= */
+
+.scene.closing .photo {
+
+    animation:
+        photosClose
+        .8s
+        ease
+        forwards !important;
+}
+
+
+@keyframes photosClose {
+
+    0% {
+
+        opacity: 1;
+
+        transform:
+            translateY(0)
+            scale(1);
+    }
+
+    100% {
+
+        opacity: 0;
+
+        transform:
+            translateY(80px)
+            scale(.65);
+    }
+}
+
+
+/* =========================================================
+   REAL-TIME MINI CALENDAR
+========================================================= */
+
+.mini-calendar {
+
+    position: absolute;
+
+    left: 20%;
+
+    bottom: 5%;
+
+    width: 160px;
+
+    padding: 10px;
+
+    background:
+        rgba(255, 255, 255, 0.92);
+
+    border:
+        1px solid
+        rgba(255, 130, 175, 0.65);
+
+    border-radius: 18px;
+
+    box-shadow:
+        0 12px 30px
+        rgba(190, 70, 120, 0.20),
+        0 0 20px
+        rgba(255, 170, 205, 0.25);
+
+    z-index: 25;
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform:
+        translateY(35px)
+        scale(.75);
+
+    pointer-events: none;
+
+    transition:
+        opacity .9s ease,
+        transform .9s cubic-bezier(.16,1,.3,1),
+        visibility .9s ease;
+}
+
+
+.scene.open .mini-calendar {
+
+    opacity: 1;
+
+    visibility: visible;
+
+    transform:
+        translateY(0)
+        scale(1);
+
+    pointer-events: auto;
+
+    animation:
+        calendarFloat
+        4.5s
+        ease-in-out
+        .9s
+        infinite;
+}
+
+
+@keyframes calendarFloat {
+
+    0%,
+    100% {
+
+        transform:
+            translateY(0)
+            rotate(0deg);
+    }
+
+    50% {
+
+        transform:
+            translateY(-8px)
+            rotate(1deg);
+    }
+}
+
+
+/* =========================================================
+   CALENDAR TOP
+========================================================= */
+
+.calendar-top {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    margin-bottom: 8px;
+
+    padding:
+        7px
+        9px;
+
+    border-radius: 11px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #ef6f9f,
+            #d95789
+        );
+
+    box-shadow:
+        0 5px 12px
+        rgba(210, 75, 125, 0.22);
+}
+
+
+.calendar-month {
+
+    color: white;
+
+    font-family:
+        Georgia,
+        "Times New Roman",
+        serif;
+
+    font-size: 13px;
+
+    font-weight: bold;
+
+    letter-spacing: .5px;
+
+    white-space: nowrap;
+}
+
+
+.calendar-heart {
+
+    color: white;
+
+    font-size: 18px;
+
+    line-height: 1;
+
+    animation:
+        calendarHeart
+        2s
+        ease-in-out
+        infinite;
+}
+
+
+@keyframes calendarHeart {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.18);
+    }
+}
+
+
+/* =========================================================
+   CALENDAR WEEKDAYS
+========================================================= */
+
+.calendar-weekdays {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(7, 1fr);
+
+    text-align: center;
+
+    margin-bottom: 5px;
+
+    width: 100%;
+}
+
+
+.calendar-weekdays span {
+
+    color: #c94f80;
+
+    font-size: 9px;
+
+    font-weight: bold;
+
+    line-height: 16px;
+}
+
+
+/* =========================================================
+   CALENDAR DAYS
+========================================================= */
+
+.calendar-days {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(7, 1fr);
+
+    gap: 3px;
+
+    text-align: center;
+
+    width: 100%;
+}
+
+
+.calendar-days span {
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    width: 16px;
+    height: 16px;
+
+    margin: auto;
+
+    color: #8f4564;
+
+    font-size: 9px;
+
+    border-radius: 50%;
+
+    transition:
+        .25s ease;
+
+    line-height: 1;
+
+    user-select: none;
+}
+
+
+.calendar-days span.empty {
+
+    visibility: hidden;
+
+    pointer-events: none;
+}
+
+
+/* =========================================================
+   TODAY
+========================================================= */
+
+.calendar-days span.today {
+
+    color: white;
+
+    font-weight: bold;
+
+    background:
+        linear-gradient(
+            135deg,
+            #ee6e9e,
+            #d84f82
+        );
+
+    box-shadow:
+        0 3px 8px
+        rgba(215, 70, 125, 0.35);
+
+    transform:
+        scale(1.18);
+
+    animation:
+        todayPulse
+        2s
+        ease-in-out
+        infinite;
+}
+
+
+@keyframes todayPulse {
+
+    0%,
+    100% {
+
+        box-shadow:
+            0 3px 8px
+            rgba(215, 70, 125, 0.35);
+    }
+
+    50% {
+
+        box-shadow:
+            0 3px 15px
+            rgba(215, 70, 125, 0.60);
+    }
+}
+
+
+.calendar-days span:not(.empty):hover {
+
+    background: #ffd8e7;
+
+    color: #c94478;
+
+    transform:
+        scale(1.15);
+
+    cursor: default;
+}
+
+
+/* =========================================================
+   BUTTONS
+========================================================= */
+
+.controls {
+
+    position: absolute;
+
+    left: 50%;
+
+    /* MOVED UP CLOSER TO ENVELOPE */
+    bottom: 145px;
+
+    transform:
+        translateX(-50%);
+
+    z-index: 999999;
+
+    pointer-events: auto;
+}
+
+
+.action-btn {
+
+    display: block;
+
+    position: relative;
+
+    z-index: 999999;
+
+    width: 190px;
+
+    padding:
+        15px
+        30px;
+
+    border: none;
+
+    border-radius: 50px;
+
+    cursor: pointer;
+
+    pointer-events: auto;
+
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            #ee91b5,
+            #df6595
+        );
+
+    font-size: 16px;
+
+    font-weight: bold;
+
+    letter-spacing: 1px;
+
+    box-shadow:
+        0 12px 25px
+        rgba(204,77,127,.3);
+
+    transition: .25s ease;
+}
+
+
+.action-btn:hover {
+
+    transform:
+        translateY(-3px);
+}
+
+
+.action-btn:active {
+
+    transform:
+        scale(.95);
+}
+
+.action-btn::after,
+.music-btn::after,
+.back-home-btn::after {
+    content: "";
+    position: absolute;
+    top: calc(0px - var(--tap-inset, 22px));
+    right: calc(0px - var(--tap-inset, 22px));
+    bottom: calc(0px - var(--tap-inset, 22px));
+    left: calc(0px - var(--tap-inset, 22px));
+    border-radius: 50px;
+    touch-action: manipulation;
+}
+
+
+/* =========================================================
+   CLOSE BUTTON
+========================================================= */
+
+#closeBtn {
+
+    display: none;
+}
+
+
+.scene.open #openBtn {
+
+    display: none;
+}
+
+
+.scene.open #closeBtn {
+
+    display: block;
+}
+
+
+/* =========================================================
+   MUSIC BUTTON
+========================================================= */
+
+.music-btn {
+
+    position: absolute;
+
+    right: 20px;
+    bottom: 20px;
+
+    z-index: 999999;
+
+    padding:
+        11px
+        18px;
+
+    border:
+        1px solid #edb3c8;
+
+    border-radius: 50px;
+
+    background:
+        rgba(255,255,255,.85);
+
+    color: #b54c79;
+
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   CLOSE FADE OUT
+========================================================= */
+
+.scene.closing .orbit-gallery {
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform:
+        translate(-50%, -50%)
+        scale(.5);
+
+    transition:
+        opacity .8s ease,
+        transform .8s ease,
+        visibility .8s ease;
+}
+
+
+.scene.closing .mini-calendar {
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform:
+        translateY(35px)
+        scale(.75);
+
+    transition:
+        opacity .7s ease,
+        transform .7s ease,
+        visibility .7s ease;
+}
+
+
+/* =========================================================
+   PHONE ROTATION PROMPT
+========================================================= */
+
+.rotate-overlay[hidden] {
+    display: none;
+}
+
+.rotate-overlay:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 2000000;
+
+    display: grid;
+    place-items: center;
+
+    padding: 24px;
+
+    background:
+        radial-gradient(circle at 20% 20%, white, transparent 28%),
+        linear-gradient(135deg, #fff9fc, #ffe7f0, #ffd5e6);
+
+    text-align: center;
+}
+
+.rotate-card {
+    width: min(100%, 360px);
+    padding: 30px 26px;
+
+    border: 1px solid #efb1c9;
+    border-radius: 24px;
+
+    background: rgba(255, 255, 255, .82);
+    box-shadow: 0 20px 55px rgba(160, 70, 110, .18);
+}
+
+.rotate-heart {
+    margin-bottom: 10px;
+    font-size: 38px;
+}
+
+.rotate-card h1 {
+    margin-bottom: 12px;
+    color: #d75d90;
+    font-size: 24px;
+}
+
+.rotate-card p {
+    color: #8f4564;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.rotate-icon {
+    margin-top: 18px;
+    color: #d75d90;
+    font-size: 28px;
+}
+
+
+/* =========================================================
+   CIRCULAR PHOTO ZOOM
+========================================================= */
+
+.photo-lightbox[hidden] {
+    display: none;
+}
+
+.photo-lightbox:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    z-index: 2000000;
+
+    display: grid;
+    place-items: center;
+
+    padding: 70px;
+
+    background: rgba(82, 27, 51, .62);
+}
+
+.lightbox-frame {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    isolation: isolate;
+}
+
+.lightbox-image {
+    display: block;
+    width: auto;
+    height: auto;
+
+    object-fit: contain;
+
+    border: 6px solid rgba(255, 255, 255, .96);
+    border-radius: 20px;
+    background: white;
+    box-shadow: 0 25px 80px rgba(50, 12, 31, .4);
+
+    animation: lightboxZoom .24s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.lightbox-close {
+    position: absolute;
+    top: -27px;
+    right: -27px;
+    z-index: 9999999;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+
+    display: grid;
+    place-items: center;
+
+    width: 54px;
+    height: 54px;
+
+    border: 1px solid rgba(255, 255, 255, .85);
+    border-radius: 50%;
+
+    color: #b54c79;
+    background: rgba(255, 255, 255, .94);
+    box-shadow: 0 8px 25px rgba(50, 12, 31, .2);
+
+    font-family: Arial, sans-serif;
+    font-size: 34px;
+    line-height: 1;
+
+    cursor: pointer;
+    user-select: none;
+
+}
+
+.lightbox-close:focus-visible {
+    outline: 3px solid #d75d90;
+    outline-offset: 4px;
+}
+
+@keyframes lightboxZoom {
+    from {
+        opacity: 0;
+        transform: scale(.88);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}

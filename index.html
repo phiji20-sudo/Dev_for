@@ -16,27 +16,16 @@
     <div class="page-bg"></div>
     <div class="heart-overlay"></div>
     <div class="emoji-layer" aria-hidden="true">
-      <span class="floating tulip">🌷</span>
-      <span class="floating ribbon">🎀</span>
-      <span class="floating matcha">🍵</span>
-      <span class="floating heart">💗</span>
-      <span class="floating sparkle">✨</span>
-      <span class="floating leaf">🌿</span>
-      <span class="floating butterfly">🦋</span>
+      <span class="bg-sparkle sparkle-one"></span>
+      <span class="bg-sparkle sparkle-two"></span>
+      <span class="bg-sparkle sparkle-three"></span>
+      <span class="bg-sparkle sparkle-four"></span>
+      <span class="bg-heart heart-one"></span>
+      <span class="bg-heart heart-two"></span>
+      <span class="bg-petal petal-one"></span>
+      <span class="bg-petal petal-two"></span>
+      <span class="bg-petal petal-three"></span>
     </div>
-
-    <header class="topbar">
-      <div class="logo">HerStory</div>
-      <nav class="nav-links">
-        <a href="#home">Home</a>
-        <a href="#gallery">Gallery</a>
-        <a href="#message">Message</a>
-        <a href="#memories">Memories</a>
-        <a href="#music">Music</a>
-        <a href="#contact">Contact</a>
-      </nav>
-      <button class="menu-toggle" aria-label="Open navigation">☰</button>
-    </header>
 
     <main>
       <section class="hero-section" id="home">
@@ -45,17 +34,11 @@
           <h1>To the most prettiest girl 💗</h1>
           <div class="hero-actions">
             <button class="primary-btn reveal-btn">Click Here 💕</button>
-            <a href="#gallery" class="secondary-link">Pretty Gallery</a>
-          </div>
-          <div class="hero-tags">
-            <span>cute</span>
-            <span>caring</span>
-            <span>pretty</span>
           </div>
         </div>
         <div class="hero-image-card">
           <div class="hero-image-frame">
-            <img id="heroPhoto" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0MDAgNTAwJz48cmVjdCB3aWR0aD0nNDAwJyBoZWlnaHQ9JzUwMCcgZmlsbD0nI2ZmZWVmNCcvPjx0ZXh0IHg9JzUwJScgeT0nMjUwJyBmb250LXNpemU9JzQwJyBmaWxsPScjY2YxZWY1JyBmb250LWZhbWlseT0nQXJpYWwtc2FucycsIHNhbnMtc2VyaWY9J3Rlc3QnPlVwbG9hZCB5b3VyIFBob3RvPC90ZXh0Pjwvc3ZnPg==" alt="Upload your own photo" />
+            <img id="heroPhoto" src="{{ hero_image_url }}" alt="Upload your own photo" fetchpriority="high" />
           </div>
           <div class="hero-image-actions">
             <button class="secondary-btn" id="heroUploadBtn">Upload your photo</button>
@@ -64,10 +47,54 @@
         </div>
       </section>
 
-      <section class="section about-section" id="about">
+      <section class="section-menu-section" aria-label="Explore her page">
+        <div class="section-menu-grid">
+          <button class="section-menu-card" type="button" data-popup-target="about" aria-controls="aboutPopup" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><path d="M24 40s-15-9-15-21a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 12-15 21-15 21Z"/><path d="M16 23c2 2 4 3 8 3s6-1 8-3"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">About Her</span><span class="section-menu-subtitle">Soft, sweet and kind girl</span></span>
+          </button>
+          <button class="section-menu-card" type="button" data-popup-target="gallery" aria-controls="galleryPopupDialog" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><rect x="8" y="11" width="32" height="27" rx="6"/><circle cx="24" cy="24" r="7"/><path d="m14 11 2-4h9l2 4"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">Photo Gallery</span><span class="section-menu-subtitle">Pretty photos of her</span></span>
+          </button>
+          <button class="section-menu-card" type="button" data-popup-target="message" aria-controls="messagePopup" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><rect x="7" y="11" width="34" height="26" rx="5"/><path d="m9 15 15 12 15-12M10 34l11-10m17 10L27 24"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">A Little Message</span><span class="section-menu-subtitle">Until You’re Ready</span></span>
+          </button>
+          <button class="section-menu-card" type="button" data-popup-target="favorite" aria-controls="favoritePopup" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><path d="m24 6 5.5 11.2L42 19l-9 8.8L35.1 40 24 34.1 12.9 40 15 27.8 6 19l12.5-1.8L24 6Z"/><path d="m20 23 3 3 6-7"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">Favorite Things</span><span class="section-menu-subtitle">Little treasures she loves</span></span>
+          </button>
+          <button class="section-menu-card" type="button" data-popup-target="notes" aria-controls="notesPopup" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><path d="M13 7h17l7 7v27H13a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path d="M29 7v9h8M16 23h14M16 29h14M16 35h9"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">Little Notes</span><span class="section-menu-subtitle">Leave a sweet message</span></span>
+          </button>
+          <button class="section-menu-card" type="button" data-popup-target="flowers" aria-controls="flowersPopup" aria-haspopup="dialog">
+            <span class="section-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none"><path d="M24 24c-7-3-7-13 0-13 7 0 7 10 0 13Zm0 0c-3-7 4-14 9-9s-2 12-9 9Zm0 0c7-3 14 4 9 9s-12-2-9-9Zm0 0c3 7-4 14-9 9s2-12 9-9Zm0 0c-7 3-14-4-9-9s12 2 9 9Z"/><circle cx="24" cy="24" r="3"/><path d="M24 27v13m0-7c-4-5-9-4-10-3 2 5 6 7 10 6m0-3c4-5 8-4 10-3-2 5-6 7-10 6"/></svg>
+            </span>
+            <span class="section-menu-copy"><span class="section-menu-title">Flowers for You</span><span class="section-menu-subtitle">A little bouquet of love</span></span>
+          </button>
+        </div>
+      </section>
+
+      <div class="section-popup" id="aboutPopup" data-section-popup="about" role="dialog" aria-modal="true" aria-labelledby="aboutPopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close About Her">×</button>
+      <section class="section about-section" id="about" aria-labelledby="aboutPopupTitle">
         <div class="section-header">
           <p class="section-subtitle">About Her</p>
-          <h2>Soft, sweet and kind girl ✨</h2>
+          <h2 id="aboutPopupTitle">Soft, sweet and kind girl ✨</h2>
         </div>
         <div class="about-grid">
           <div class="about-card">
@@ -102,11 +129,16 @@
           </div>
         </div>
       </section>
+        </div>
+      </div>
 
-      <section class="section gallery-section" id="gallery">
+      <div class="section-popup" id="galleryPopupDialog" data-section-popup="gallery" role="dialog" aria-modal="true" aria-labelledby="galleryPopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close Photo Gallery">×</button>
+      <section class="section gallery-section" id="gallery" aria-labelledby="galleryPopupTitle">
         <div class="section-header">
           <p class="section-subtitle">Photo Gallery</p>
-          <h2>Pretty photos of her</h2>
+          <h2 id="galleryPopupTitle">Pretty photos of her</h2>
         </div>
         <div class="gallery-actions">
           <button class="secondary-btn" id="viewGalleryBtn">View Gallery</button>
@@ -114,6 +146,8 @@
         </div>
         <div class="gallery-grid"></div>
       </section>
+        </div>
+      </div>
 
       <div class="modal gallery-popup" id="galleryPopup" aria-hidden="true">
         <div class="modal-backdrop"></div>
@@ -126,10 +160,13 @@
         </div>
       </div>
 
-      <section class="section message-section" id="message">
+      <div class="section-popup" id="messagePopup" data-section-popup="message" role="dialog" aria-modal="true" aria-labelledby="messagePopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close A Little Message">×</button>
+      <section class="section message-section" id="message" aria-labelledby="messagePopupTitle">
         <div class="section-header">
           <p class="section-subtitle">A Little Message For You</p>
-          <h2>Until You’re Ready 💌</h2>
+          <h2 id="messagePopupTitle">Until You’re Ready 💌</h2>
         </div>
         <div class="letter-card">
           <p class="letter-text">
@@ -158,27 +195,8 @@
           </p>
         </div>
       </section>
-
-      <section class="section memories-section" id="memories">
-        <div class="section-header">
-          <p class="section-subtitle">Memories</p>
-          <h2>Moments that feel like a fairytale 🌷</h2>
         </div>
-        <div class="timeline">
-          <div class="timeline-item">
-            <h3>I gave her flowers 💐</h3>
-            <p>Seeing her smile as I handed her flowers made the whole day feel so gentle and bright.</p>
-          </div>
-          <div class="timeline-item">
-            <h3>After class walk 🌙</h3>
-            <p>After class, I walk her to her boarding house and we share soft moments together under the evening sky.</p>
-          </div>
-          <div class="timeline-item">
-            <h3>With her always 💞</h3>
-            <p>The sweetest feeling is always being with her, supporting her through every quiet moment and every smile.</p>
-          </div>
-        </div>
-      </section>
+      </div>
 
       <section class="section music-section" id="music">
         <div class="section-header">
@@ -188,12 +206,15 @@
         <div class="music-card">
           <div>
             <h3 class="music-title" id="musicTitle">Play to hear it</h3>
+            <span class="music-import-status" id="musicImportStatus" role="status" aria-live="polite"></span>
           </div>
           <div class="audio-controls">
             <div class="audio-nav">
               <button class="audio-btn" id="prevTrackBtn">Back</button>
               <button class="audio-btn" id="playPauseBtn">Play</button>
               <button class="audio-btn" id="nextTrackBtn">Next</button>
+              <button class="audio-btn import-music-btn" id="importMusicBtn" type="button" aria-label="Import music" title="Import music">+</button>
+              <input type="file" id="musicUploadInput" accept=".mp3,.wav,.ogg,.m4a,.aac,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac" hidden />
             </div>
             <audio id="loveSong" preload="metadata">
               <source id="audioSource" src="music/Yourlove.mp3" type="audio/mpeg" />
@@ -207,35 +228,76 @@
         </div>
       </section>
 
-      <section class="section favorite-section" id="favorite">
+      <div class="section-popup" id="favoritePopup" data-section-popup="favorite" role="dialog" aria-modal="true" aria-labelledby="favoritePopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close Favorite Things">×</button>
+      <section class="section favorite-section" id="favorite" aria-labelledby="favoritePopupTitle">
         <div class="section-header">
           <p class="section-subtitle">Favorite Things</p>
-          <h2>Little treasures she loves 🌟</h2>
+          <h2 id="favoritePopupTitle">Little treasures she loves 🌟</h2>
         </div>
         <div class="favorite-grid">
-          <div class="favorite-card"><strong>Favorite drink:</strong> Matcha</div>
+          <div class="favorite-card"><strong>Favorite drink:</strong> Matcha and Coffee</div>
           <div class="favorite-card"><strong>Favorite spicy food:</strong> Buldak</div>
-          <div class="favorite-card"><strong>Favorite drink:</strong> Coffee</div>
           <div class="favorite-card"><strong>Favorite color:</strong> Pink</div>
           <div class="favorite-card"><strong>Loves:</strong> Dancing and watching movies</div>
         </div>
       </section>
+        </div>
+      </div>
 
-      <section class="section contact-section" id="contact">
-        <div class="section-header">
-          <p class="section-subtitle">Contact</p>
-          <h2>Leave a little note for me</h2>
+      <div class="section-popup" id="notesPopup" data-section-popup="notes" role="dialog" aria-modal="true" aria-labelledby="notesPopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close Little Notes">×</button>
+          <section class="section notes-section">
+            <div class="section-header">
+              <p class="section-subtitle">Little Notes</p>
+              <h2 id="notesPopupTitle">Leave a sweet note 💌</h2>
+            </div>
+            <form class="notes-form" id="notesForm">
+              <label for="noteText">Write a little message</label>
+              <textarea id="noteText" name="note" rows="4" maxlength="500" placeholder="Write your note here…" required></textarea>
+              <div class="notes-form-footer">
+                <span>Notes are shared with people who have this website link.</span>
+                <button class="primary-btn" id="postNoteBtn" type="submit">Post Note</button>
+              </div>
+              <p class="notes-status" id="notesStatus" role="status" aria-live="polite"></p>
+            </form>
+            <div class="sticky-note-board" id="stickyNoteBoard" aria-live="polite"></div>
+          </section>
         </div>
-        <div class="contact-card contact-form-card">
-          <p>Share your message with me anytime. I’ll read it with a smile.</p>
-          <form class="contact-form">
-            <input type="text" name="name" placeholder="Your name" aria-label="Your name" />
-            <input type="email" name="email" placeholder="Your email" aria-label="Your email" />
-            <textarea name="message" rows="5" placeholder="Your message" aria-label="Your message"></textarea>
-            <button type="submit" class="primary-btn">Send Message</button>
-          </form>
+      </div>
+
+      <div class="section-popup" id="flowersPopup" data-section-popup="flowers" role="dialog" aria-modal="true" aria-labelledby="flowersPopupTitle" aria-hidden="true">
+        <div class="section-popup-panel">
+          <button class="section-popup-close" type="button" aria-label="Close Flowers">×</button>
+          <section class="section flowers-section">
+            <div class="section-header">
+              <p class="section-subtitle">A little surprise</p>
+              <h2 id="flowersPopupTitle">Flowers for You 🌷</h2>
+            </div>
+            <div class="flower-display" id="flowerDisplay" aria-live="polite"></div>
+            <details class="flower-editor">
+              <summary>Add or update the flowers</summary>
+              <div class="flower-tools">
+                <form class="flower-link-form" id="flowerLinkForm">
+                  <label for="flowerLinkInput">Add a Canva share or embed link</label>
+                  <textarea id="flowerLinkInput" name="flowerLink" rows="2" maxlength="2000" placeholder="Paste your Canva link or embed code here"></textarea>
+                  <button class="primary-btn" id="saveFlowerLinkBtn" type="submit">Save Canva Link</button>
+                </form>
+                <p class="flower-sharing-note">Use a Canva Embed link for an in-page preview. Make sure the Canva sharing settings allow the people who should see it.</p>
+                <div class="flower-upload-row">
+                  <input type="file" id="flowerUploadInput" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple hidden />
+                  <button class="secondary-btn" id="uploadFlowerBtn" type="button">Upload flower photos</button>
+                  <span class="flower-upload-hint">JPG, PNG, WEBP, or GIF · up to 10 MB each</span>
+                </div>
+                <p class="flower-status" id="flowerStatus" role="status" aria-live="polite"></p>
+              </div>
+            </details>
+          </section>
         </div>
-      </section>
+      </div>
+
     </main>
 
     <div class="modal" id="imageModal" aria-hidden="true">
@@ -244,13 +306,6 @@
         <button class="modal-close" aria-label="Close image view">×</button>
         <img id="modalImage" src="" alt="Large view" />
         <p class="modal-caption">Click outside or press close to return.</p>
-      </div>
-    </div>
-
-    <div class="hidden-message" id="hiddenMessage">
-      <div class="hidden-card">
-        <h2>For you💌</h2>
-        <p>You are the most prettiest girl i've ever met, the kind, sweet and caring I hope you are doing well and take care always.</p>
       </div>
     </div>
 

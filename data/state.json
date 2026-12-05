@@ -1,5 +1,5 @@
 {
-  "heroImage": "/uploads/her8-6.jpg",
+  "heroImage": "/uploads/her4-3.jpg",
   "galleryState": {
     "0": [
       "/uploads/her.jpg",
@@ -17,5 +17,9 @@
       "/uploads/her8.jpg",
       "/uploads/her9.jpg"
     ]
-  }
+  },
+  "musicTracks": [],
+  "notes": [],
+  "flowerImages": [],
+  "flowerLink": null
 }

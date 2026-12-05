@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>For You 💗</title>
+
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <div class="stage" id="stage">
+    <a class="back-home-btn" href="../" aria-label="Back to the home page">&#8592; Home</a>
+    <div class="design-canvas" id="designCanvas">
+    <div id="bgImage" class="bg-image"></div>
+
+    <div class="scene" id="scene">
+
+        <!-- BACKGROUND -->
+        <div class="background">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+
+
+        <!-- DECORATIONS -->
+        <div class="decorations">
+
+            <div class="heart heart1">❤️</div>
+            <div class="heart heart2">💕</div>
+            <div class="heart heart3">💗</div>
+            <div class="heart heart4">💖</div>
+
+            <div class="balloon balloon1"></div>
+            <div class="balloon balloon2"></div>
+            <div class="balloon balloon3"></div>
+            <div class="balloon balloon4"></div>
+
+
+<!-- PHOTO 1 -->
+<div class="photo photo1">
+    <img
+        src="./assets/frame1.webp"
+        class="photo-image"
+        alt="Photo 1"
+        decoding="async"
+    >
+</div>
+
+
+<!-- PHOTO 2 -->
+<div class="photo photo2">
+    <img
+        src="./assets/frame2.webp"
+        class="photo-image"
+        alt="Photo 2"
+        decoding="async"
+    >
+</div>
+
+
+<!-- PHOTO 3 -->
+<div class="photo photo3">
+    <img
+        src="./assets/frame3.webp"
+        class="photo-image"
+        alt="Photo 3"
+        decoding="async"
+    >
+</div>
+
+
+<!-- PHOTO 4 -->
+<div class="photo photo4">
+    <img
+        src="./assets/frame4.webp"
+        class="photo-image"
+        alt="Photo 4"
+        decoding="async"
+    >
+</div>
+
+<!-- PHOTO 5 -->
+<div class="photo photo5">
+    <img
+        src="./assets/frame5.webp"
+        class="photo-image"
+        alt="Photo 5"
+        decoding="async"
+    >
+</div>
+
+<!-- PHOTO 6 -->
+<div class="photo photo6">
+    <img
+        src="./assets/frame6.webp"
+        class="photo-image"
+        alt="Photo 6"
+        decoding="async"
+    >
+</div>
+
+<!-- PHOTO 7 -->
+<div class="photo photo7">
+    <img
+        src="./assets/frame7.webp"
+        class="photo-image"
+        alt="Photo 7"
+        decoding="async"
+    >
+</div>
+
+<!-- PHOTO 8 -->
+<div class="photo photo8">
+    <img
+        src="./assets/frame8.webp"
+        class="photo-image"
+        alt="Photo 8"
+        decoding="async"
+    >
+</div>
+
+<!-- CIRCULAR PHOTO ORBIT GALLERY -->
+<div class="orbit-gallery">
+
+    <div class="orbit-ring orbit-ring-1"></div>
+    <div class="orbit-ring orbit-ring-2"></div>
+
+    <div class="orbit-center">
+        <div class="center-glow"></div>
+        <span>💗</span>
+    </div>
+
+    <div class="orbit-photo orbit-photo-1" role="button" tabindex="0" aria-label="Zoom Memory 1">
+        <img src="./assets/frame9.webp" alt="Memory 1" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-2" role="button" tabindex="0" aria-label="Zoom Memory 2">
+        <img src="./assets/frame10.webp" alt="Memory 2" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-3" role="button" tabindex="0" aria-label="Zoom Memory 3">
+        <img src="./assets/frame11.webp" alt="Memory 3" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-4" role="button" tabindex="0" aria-label="Zoom Memory 4">
+        <img src="./assets/frame12.webp" alt="Memory 4" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-5" role="button" tabindex="0" aria-label="Zoom Memory 5">
+        <img src="./assets/frame13.webp" alt="Memory 5" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-6" role="button" tabindex="0" aria-label="Zoom Memory 6">
+        <img src="./assets/frame14.webp" alt="Memory 6" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-7" role="button" tabindex="0" aria-label="Zoom Memory 7">
+        <img src="./assets/frame15.webp" alt="Memory 7" decoding="async">
+    </div>
+
+    <div class="orbit-photo orbit-photo-8" role="button" tabindex="0" aria-label="Zoom Memory 8">
+        <img src="./assets/frame10.webp" alt="Memory 8" decoding="async">
+    </div>
+
+    <!-- FLOATING HEARTS -->
+    <div class="orbit-heart orbit-heart-1">♡</div>
+    <div class="orbit-heart orbit-heart-2">♡</div>
+    <div class="orbit-heart orbit-heart-3">♡</div>
+    <div class="orbit-heart orbit-heart-4">♡</div>
+
+</div>
+
+        <!-- PHOTO ZOOM VIEW -->
+        <div
+            class="photo-lightbox"
+            id="photoLightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Expanded photo"
+            aria-hidden="true"
+            hidden>
+            <div class="lightbox-frame">
+                <img class="lightbox-image" id="lightboxImage" alt="">
+                <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close photo" onclick="closePhotoLightbox()">&times;</button>
+            </div>
+        </div>
+
+        <!-- LETTER -->
+        <div class="letter">
+
+            <div class="letter-content">
+
+                <div class="letter-heart">
+                    💗
+                </div>
+
+                <h1>For You</h1>
+
+                <p>
+                    To my favorite person, ❤️
+                </p>
+
+                <p>
+                    I just wanted to remind you,
+                    keep chasing your dreams, 
+                    and l'll be here cheering for you..
+                </p>
+
+                <p>
+                    Thank you for being my joy, my comfort,
+                    and my favorite person.
+                </p>
+
+                <p>
+                    Every time we talk, it makes me feel at home. 
+                    Talking to you brings me a sense of peace, and somehow, 
+                    everything feels a little better whenever we talk. 
+                    Even if I only get to see you through a screen, 
+                    you still make me feel close to you. 
+                    I hope we can always have moments like this.
+                </p>
+
+                <p>
+                    I hope this little surprise makes you smile.
+                </p>
+
+                <p class="signature">
+                    From,<br>
+                    Someone 💕
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- ENVELOPE -->
+        <div class="envelope-wrapper">
+
+            <div class="envelope">
+
+                <div class="envelope-body">
+
+                    <div class="fold-left"></div>
+                    <div class="fold-right"></div>
+
+                </div>
+
+                <div class="envelope-flap"></div>
+
+                <div class="seal">❤️</div>
+
+
+
+            </div>
+
+        </div>
+
+        
+        <!-- =========================
+     REAL-TIME MINI CALENDAR
+========================= -->
+
+<div class="mini-calendar">
+
+    <div class="calendar-top">
+        <div class="calendar-month" id="calendarMonth">
+            AUG 2026
+        </div>
+
+        <div class="calendar-heart">
+            ♡
+        </div>
+    </div>
+
+    <div class="calendar-weekdays">
+        <span>S</span>
+        <span>M</span>
+        <span>T</span>
+        <span>W</span>
+        <span>T</span>
+        <span>F</span>
+        <span>S</span>
+    </div>
+
+    <div class="calendar-days" id="calendarDays">
+        <!-- Generated automatically by JavaScript -->
+    </div>
+
+</div>
+
+
+        <!-- BUTTONS -->
+        <div class="controls">
+
+            <button
+                id="openBtn"
+                class="action-btn"
+                type="button"
+                onclick="openEnvelope()">
+
+                OPEN 💌
+
+            </button>
+
+
+            <button
+                id="closeBtn"
+                class="action-btn"
+                type="button"
+                onclick="closeEnvelope()">
+
+                CLOSE 💕
+
+            </button>
+
+        </div>
+
+
+        <!-- MUSIC -->
+        <audio id="music" loop preload="none">
+            <source src="./assets/Yourlove.mp3" type="audio/mpeg">
+        </audio>
+
+
+        <button
+            id="musicBtn"
+            class="music-btn"
+            type="button"
+            onclick="toggleMusic()">
+
+            🎵 Music Off
+
+        </button>
+
+    </div>
+    </div>
+    </div>
+    </div>
+
+    <div
+        class="rotate-overlay"
+        id="rotateOverlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rotateTitle"
+        hidden>
+        <div class="rotate-card">
+            <div class="rotate-heart" aria-hidden="true">💗</div>
+            <h1 id="rotateTitle">A little surprise looks best sideways!</h1>
+            <p>Please rotate your device to landscape.</p>
+            <div class="rotate-icon" aria-hidden="true">📱 ↻</div>
+        </div>
+    </div>
+
+
+    <!-- JAVASCRIPT -->
+    <script src="./script.js"></script>
+
+</body>
+</html>

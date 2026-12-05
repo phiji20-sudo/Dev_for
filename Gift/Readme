@@ -1,0 +1,7 @@
+The `Gift` site is served by the parent project's Flask server. From the
+`Dev for` folder, run:
+
+    python server.py
+
+Open `http://localhost:5000/Gift/`. Forward port 5000 once to access both the
+main website and this envelope site through the same link and server.

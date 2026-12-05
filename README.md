@@ -1,13 +1,13 @@
 # Dev for — Local + Remote image persistence
 
-This project serves a static site and an optional Flask backend that persists uploaded gallery images so they are visible from other devices (e.g., when forwarding the server with ngrok).
+This project serves a static site and an optional Flask backend that shares uploaded gallery images and music with other devices (for example, when forwarding the server with ngrok).
 
 Quick start
 
 1. Install dependencies
 
 ```powershell
-cd "C:\Users\Phiji\Desktop\Dev for"
+cd "C:\Users\Phiji\OneDrive\Dev for"
 python -m pip install -r requirements.txt
 ```
 
@@ -23,12 +23,15 @@ python server.py
 ngrok http 5000
 ```
 
-ngrok will display a public URL like `https://abcd-1234.ngrok.io` — open that on your phone or laptop.
+ngrok will display a public URL — open it on your phone or laptop. Both sites use the same forwarded port:
+
+- Main website: `http://localhost:5000/`
+- Envelope site: `http://localhost:5000/Gift/`
 
 Notes
 
-- If you accidentally run `python -m http.server 5000` the static server will not handle API requests (`/api/upload` and `/api/state`) and uploads will only be saved locally in the browser (localStorage). Make sure to run `python server.py` instead.
-- If devices are on the same LAN, you can also open `http://<your-pc-ip>:5000` on the other device.
+- Run only `python server.py`. It serves both websites and handles the shared upload APIs on port 5000. Do not start a second static server for the `Gift` folder.
+- If devices are on the same LAN, open `http://<your-pc-ip>:5000/` for the main site or `http://<your-pc-ip>:5000/Gift/` for the envelope site.
 - If Windows blocks incoming connections, allow port 5000 through the firewall:
 
 ```powershell
@@ -38,9 +41,11 @@ New-NetFirewallRule -DisplayName "Allow Python 5000" -Direction Inbound -LocalPo
 
 How it works
 
-- Client (`script.js`) will detect the server at `/api/state` on page load. If available, uploads from any device are stored under `uploads/` and recorded in `data_state.json`.
-- The client polls `/api/state` every 5s to pick up uploads made from other devices and updates the gallery automatically.
-- If the server is not running, the client falls back to storing images in `localStorage` (Data URLs) for same-device persistence only.
+- Client (`script.js`) will detect the server at `/api/state` on page load. If available, gallery uploads from any device are stored under `uploads/` and recorded in `data/state.json`.
+- Use the `+` button in the music player to import MP3, WAV, OGG, M4A, or AAC audio (up to 32 MB). With the Flask server running, imported files are saved under `music/uploads/` and added to the shared playlist in `data/state.json` for everyone using the same link.
+- The Notes box shares posted notes through `data/state.json`. The Flowers box accepts Canva links and JPG, PNG, WEBP, or GIF uploads (up to 10 MB each); uploaded photos go under `uploads/flowers/`, and links and flower images are shared with visitors using the same site link.
+- The client polls `/api/state` every 5s to pick up gallery uploads, music tracks, notes, and flower updates from other devices.
+- If the server is not running, gallery uploads fall back to `localStorage`, while imported music can play for the current visit only. Shared music imports require the Flask server; a static file server cannot accept uploads.
 
 Troubleshooting
 

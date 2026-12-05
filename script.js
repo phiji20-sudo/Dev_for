@@ -1,5 +1,4 @@
 const revealBtn = document.querySelector('.reveal-btn');
-const hiddenMessage = document.getElementById('hiddenMessage');
 const imageModal = document.getElementById('imageModal');
 const modalImage = document.getElementById('modalImage');
 const imageModalClose = imageModal.querySelector('.modal-close');
@@ -17,8 +16,26 @@ const playPauseBtn = document.getElementById('playPauseBtn');
 const prevTrackBtn = document.getElementById('prevTrackBtn');
 const nextTrackBtn = document.getElementById('nextTrackBtn');
 const musicTitle = document.getElementById('musicTitle');
+const importMusicBtn = document.getElementById('importMusicBtn');
+const musicUploadInput = document.getElementById('musicUploadInput');
+const musicImportStatus = document.getElementById('musicImportStatus');
+const notesForm = document.getElementById('notesForm');
+const noteTextInput = document.getElementById('noteText');
+const postNoteBtn = document.getElementById('postNoteBtn');
+const notesStatus = document.getElementById('notesStatus');
+const stickyNoteBoard = document.getElementById('stickyNoteBoard');
+const flowerLinkForm = document.getElementById('flowerLinkForm');
+const flowerLinkInput = document.getElementById('flowerLinkInput');
+const saveFlowerLinkBtn = document.getElementById('saveFlowerLinkBtn');
+const flowerUploadBtn = document.getElementById('uploadFlowerBtn');
+const flowerUploadInput = document.getElementById('flowerUploadInput');
+const flowerStatus = document.getElementById('flowerStatus');
+const flowerDisplay = document.getElementById('flowerDisplay');
 const galleryStateKey = 'savedGalleryImages';
 const deletedGalleryKey = 'deletedGalleryUrls';
+const localNotesKey = 'herStoryNotes';
+const localFlowerImagesKey = 'herStoryFlowerImages';
+const localFlowerLinkKey = 'herStoryFlowerLink';
 let galleryState = { 0: [], 1: [], 2: [] };
 const galleryContainerLabels = ['🌷A Glimpse of Her', '🎀 Matcha Girl', '🦋 Moments to Keep'];
 const galleryContainerDefaultImages = [
@@ -29,45 +46,135 @@ const galleryContainerDefaultImages = [
 let currentGalleryTarget = 0;
 let activePopupContainer = 0;
 let serverAvailable = false;
+let notesState = [];
+let flowerImageUrls = [];
+let flowerLink = '';
 const deletedGalleryUrls = new Set();
 const loveSong = document.getElementById('loveSong');
 const progressBar = document.getElementById('progressBar');
 const timeDisplay = document.getElementById('timeDisplay');
 const audioSource = document.getElementById('audioSource');
-const trackList = [
+const defaultTrackList = [
   { title: 'Your Love 🎵', src: 'music/Yourlove.mp3' },
   { title: 'Play to hear it', src: 'music/ikawparin.mp3' },
 ];
+let trackList = [...defaultTrackList];
+let serverMusicTracks = [];
 let currentTrackIndex = 0;
 const savedHeroImageKey = 'savedHeroImage';
-const topbar = document.querySelector('.topbar');
-const menuToggle = document.querySelector('.menu-toggle');
-const navLinks = document.querySelector('.nav-links');
+const sectionPopups = new Map(
+  Array.from(document.querySelectorAll('.section-popup')).map((popup) => [popup.dataset.sectionPopup, popup]),
+);
+let activeSectionPopup = null;
+let sectionPopupTrigger = null;
+let sectionPopupCloseTimer = null;
 
-function toggleMenu() {
-  navLinks.classList.toggle('active');
+function syncPageScrollLock() {
+  const overlayIsOpen = Boolean(document.querySelector('.section-popup.active, .modal.active'));
+  document.body.style.overflow = overlayIsOpen ? 'hidden' : '';
+  document.documentElement.style.overflow = overlayIsOpen ? 'hidden' : '';
 }
 
-function openHiddenMessage() {
-  hiddenMessage.classList.add('active');
-  document.body.style.overflow = 'hidden';
-  createConfetti(18);
+async function ensureSharedServer() {
+  if (serverAvailable) return true;
+  try {
+    const response = await fetch('/api/state', { cache: 'no-store' });
+    serverAvailable = response.ok;
+    return serverAvailable;
+  } catch {
+    serverAvailable = false;
+    return false;
+  }
 }
 
-function closeHiddenMessage() {
-  hiddenMessage.classList.remove('active');
-  document.body.style.overflow = '';
+function openSectionPopup(sectionKey, trigger = null) {
+  const popup = sectionPopups.get(sectionKey);
+  if (!popup) return;
+
+  if (sectionPopupCloseTimer) {
+    window.clearTimeout(sectionPopupCloseTimer);
+    sectionPopupCloseTimer = null;
+  }
+
+  if (activeSectionPopup && activeSectionPopup !== popup) {
+    activeSectionPopup.classList.remove('active', 'is-opening', 'is-closing');
+    activeSectionPopup.setAttribute('aria-hidden', 'true');
+  }
+
+  activeSectionPopup = popup;
+  sectionPopupTrigger = trigger;
+  popup.classList.remove('is-closing');
+  popup.classList.add('active', 'is-opening');
+  popup.setAttribute('aria-hidden', 'false');
+  syncPageScrollLock();
+
+  window.requestAnimationFrame(() => {
+    if (activeSectionPopup === popup) popup.classList.remove('is-opening');
+  });
+
+  popup.querySelector('.section-popup-close').focus({ preventScroll: true });
 }
+
+function closeSectionPopup() {
+  if (!activeSectionPopup) return;
+
+  const popup = activeSectionPopup;
+  const trigger = sectionPopupTrigger;
+  activeSectionPopup = null;
+  sectionPopupTrigger = null;
+  popup.classList.remove('is-opening');
+  popup.classList.add('is-closing');
+
+  const closeDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
+  sectionPopupCloseTimer = window.setTimeout(() => {
+    popup.classList.remove('active', 'is-closing');
+    popup.setAttribute('aria-hidden', 'true');
+    sectionPopupCloseTimer = null;
+    syncPageScrollLock();
+    if (trigger && trigger.isConnected) {
+      trigger.focus({ preventScroll: true });
+    }
+  }, closeDelay);
+}
+
+document.querySelectorAll('[data-popup-target]').forEach((button) => {
+  button.addEventListener('click', () => openSectionPopup(button.dataset.popupTarget, button));
+});
+
+document.querySelectorAll('a[href^="#"]').forEach((link) => {
+  const sectionKey = link.getAttribute('href').slice(1);
+  if (!sectionPopups.has(sectionKey)) return;
+
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    openSectionPopup(sectionKey, link);
+  });
+});
+
+document.querySelectorAll('.section-popup').forEach((popup) => {
+  popup.querySelector('.section-popup-close').addEventListener('click', closeSectionPopup);
+  popup.addEventListener('click', (event) => {
+    if (event.target === popup) closeSectionPopup();
+  });
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+
+  if (imageModal.classList.contains('active')) closeModal();
+  else if (galleryPopup.classList.contains('active')) closeGalleryPopup();
+  else if (activeSectionPopup) closeSectionPopup();
+});
 
 function openModal(imageUrl) {
   modalImage.src = imageUrl;
   imageModal.classList.add('active');
-  document.body.style.overflow = 'hidden';
+  syncPageScrollLock();
 }
 
 function closeModal() {
   imageModal.classList.remove('active');
-  document.body.style.overflow = '';
+  syncPageScrollLock();
 }
 
 function openGalleryPopup(containerIndex = 0) {
@@ -78,14 +185,14 @@ function openGalleryPopup(containerIndex = 0) {
   activePopupContainer = containerIndex;
   currentGalleryTarget = containerIndex;
   galleryPopup.classList.add('active');
-  document.body.style.overflow = 'hidden';
+  syncPageScrollLock();
   refreshPopupGrid();
   refreshPopupDetail();
 }
 
 function closeGalleryPopup() {
   galleryPopup.classList.remove('active');
-  document.body.style.overflow = '';
+  syncPageScrollLock();
 }
 
 function saveGalleryImages() {
@@ -117,10 +224,22 @@ function saveHeroImage(imageUrl) {
   localStorage.setItem(savedHeroImageKey, imageUrl);
 }
 
+function setHeroImage(imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl) return;
+
+  // A saved /uploads/... URL is root-relative on HTTP, but file:// pages need
+  // it resolved beside index.html so locally opened pages can still reload it.
+  const resolvedUrl = window.location.protocol === 'file:' && imageUrl.startsWith('/uploads/')
+    ? new URL(imageUrl.slice(1), window.location.href).href
+    : imageUrl;
+
+  heroPhoto.src = resolvedUrl;
+}
+
 function loadSavedHeroImage() {
   const saved = localStorage.getItem(savedHeroImageKey);
   if (saved) {
-    heroPhoto.src = saved;
+    setHeroImage(saved);
   }
 }
 
@@ -540,6 +659,284 @@ function formatTime(seconds) {
   return `${minutes}:${secs.toString().padStart(2, '0')}`;
 }
 
+function normalizeMusicTracks(tracks) {
+  if (!Array.isArray(tracks)) return [];
+  return tracks
+    .filter((track) => track && typeof track.title === 'string' && typeof track.src === 'string' && getAudioType(track.src))
+    .map((track) => ({ title: track.title, src: track.src, type: getAudioType(track.src) }));
+}
+
+function setServerMusicTracks(tracks) {
+  const currentSrc = trackList[currentTrackIndex]?.src;
+  serverMusicTracks = normalizeMusicTracks(tracks);
+  trackList = [...defaultTrackList, ...serverMusicTracks];
+
+  const preservedIndex = trackList.findIndex((track) => track.src === currentSrc);
+  if (preservedIndex >= 0) {
+    currentTrackIndex = preservedIndex;
+  } else {
+    currentTrackIndex = Math.min(currentTrackIndex, trackList.length - 1);
+  }
+
+  updateTrackButtons();
+}
+
+function setMusicImportStatus(message, state = '') {
+  musicImportStatus.textContent = message;
+  musicImportStatus.dataset.state = state;
+}
+
+function normalizeNotes(notes) {
+  if (!Array.isArray(notes)) return [];
+  return notes
+    .filter((note) => note && typeof note.text === 'string' && note.text.trim())
+    .map((note) => ({
+      id: typeof note.id === 'string' ? note.id : `${Date.now()}-${Math.random()}`,
+      text: note.text.trim().slice(0, 500),
+      createdAt: typeof note.createdAt === 'string' ? note.createdAt : new Date().toISOString(),
+    }));
+}
+
+function renderNotes() {
+  stickyNoteBoard.replaceChildren();
+  if (notesState.length === 0) {
+    const emptyState = document.createElement('p');
+    emptyState.className = 'notes-empty';
+    emptyState.textContent = 'No notes yet. Add the first little message.';
+    stickyNoteBoard.appendChild(emptyState);
+    return;
+  }
+
+  [...notesState].reverse().forEach((note) => {
+    const sticky = document.createElement('article');
+    sticky.className = 'sticky-note';
+    const message = document.createElement('p');
+    message.className = 'sticky-note-text';
+    message.textContent = note.text;
+    const date = document.createElement('time');
+    const parsedDate = new Date(note.createdAt);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      date.dateTime = parsedDate.toISOString();
+      date.textContent = parsedDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    } else {
+      date.textContent = '';
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'sticky-note-footer';
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'sticky-note-delete';
+    deleteButton.textContent = 'Delete';
+    deleteButton.setAttribute('aria-label', 'Delete this note');
+    deleteButton.addEventListener('click', () => deleteNote(note.id, deleteButton));
+    footer.append(date, deleteButton);
+    sticky.append(message, footer);
+    stickyNoteBoard.appendChild(sticky);
+  });
+}
+
+async function deleteNote(noteId, button) {
+  button.disabled = true;
+  try {
+    if (await ensureSharedServer()) {
+      const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The note could not be deleted.');
+      setNotesState(result.notes || notesState.filter((note) => note.id !== noteId));
+      setNotesStatus('The note was deleted.');
+    } else {
+      setNotesState(notesState.filter((note) => note.id !== noteId));
+      setNotesStatus('The note was deleted on this device.', 'local');
+    }
+  } catch (error) {
+    console.error('Note delete failed:', error);
+    setNotesStatus(error.message || 'The note could not be deleted. Please try again.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function setNotesState(notes) {
+  notesState = normalizeNotes(notes);
+  renderNotes();
+  try {
+    localStorage.setItem(localNotesKey, JSON.stringify(notesState));
+  } catch {
+    // Notes remain visible for this visit if local storage is unavailable.
+  }
+}
+
+function setNotesStatus(message, state = '') {
+  notesStatus.textContent = message;
+  notesStatus.dataset.state = state;
+}
+
+function setFlowerStatus(message, state = '') {
+  flowerStatus.textContent = message;
+  flowerStatus.dataset.state = state;
+}
+
+function normalizeCanvaLink(value) {
+  if (typeof value !== 'string') return '';
+  let candidate = value.trim();
+  const iframeSource = candidate.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+  if (iframeSource) candidate = iframeSource[1].trim();
+
+  try {
+    const url = new URL(candidate);
+    const host = url.hostname.toLowerCase();
+    const allowedHost = host === 'canva.com'
+      || host.endsWith('.canva.com')
+      || host === 'canva.site'
+      || host.endsWith('.canva.site')
+      || host === 'canva.link';
+    if (url.protocol !== 'https:' || !allowedHost || url.username || url.password || (url.port && url.port !== '443')) return '';
+
+    if (/^\/design\/[^/]+\/edit\/?$/.test(url.pathname)) {
+      url.pathname = url.pathname.replace(/\/edit\/?$/, '/view');
+    }
+    if (host.endsWith('canva.com') && /^\/design\/[^/]+\/view\/?$/.test(url.pathname) && !url.searchParams.has('embed')) {
+      url.searchParams.set('embed', '');
+    }
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
+function setFlowerContent(images, link) {
+  flowerImageUrls = Array.isArray(images)
+    ? images.filter((image) => typeof image === 'string' && (image.startsWith('/uploads/flowers/') || image.startsWith('data:') || image.startsWith('blob:')))
+    : [];
+  flowerLink = normalizeCanvaLink(link);
+  flowerDisplay.replaceChildren();
+
+  flowerImageUrls.forEach((src, index) => {
+    const card = document.createElement('div');
+    card.className = 'flower-image-card';
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = `Flower photo ${index + 1}`;
+    image.loading = 'lazy';
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'flower-delete-btn';
+    deleteButton.textContent = 'Delete';
+    deleteButton.setAttribute('aria-label', `Delete flower photo ${index + 1}`);
+    deleteButton.addEventListener('click', () => deleteFlowerImage(src, deleteButton));
+    card.append(image, deleteButton);
+    flowerDisplay.appendChild(card);
+  });
+
+  if (flowerLink) {
+    const card = document.createElement('div');
+    card.className = 'flower-embed-card';
+    const frame = document.createElement('div');
+    frame.className = 'flower-embed-frame';
+    const iframe = document.createElement('iframe');
+    iframe.src = flowerLink;
+    iframe.title = 'Flower design from Canva';
+    iframe.loading = 'lazy';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.allowFullscreen = true;
+    frame.appendChild(iframe);
+
+    const openLink = document.createElement('a');
+    openLink.className = 'flower-open-link';
+    openLink.href = flowerLink;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = 'Open the flower design in Canva';
+    const deleteLinkButton = document.createElement('button');
+    deleteLinkButton.type = 'button';
+    deleteLinkButton.className = 'flower-delete-btn flower-link-delete';
+    deleteLinkButton.textContent = 'Delete';
+    deleteLinkButton.setAttribute('aria-label', 'Delete the saved flower design link');
+    deleteLinkButton.addEventListener('click', () => deleteFlowerLink(deleteLinkButton));
+    card.append(frame, openLink, deleteLinkButton);
+    flowerDisplay.appendChild(card);
+  }
+
+  if (flowerImageUrls.length === 0 && !flowerLink) {
+    const emptyState = document.createElement('p');
+    emptyState.className = 'flowers-empty';
+    emptyState.textContent = 'Your flowers will appear here after you upload a photo or save a Canva link.';
+    flowerDisplay.appendChild(emptyState);
+  }
+
+  if (document.activeElement !== flowerLinkInput) {
+    flowerLinkInput.value = flowerLink;
+  }
+
+  try {
+    localStorage.setItem(localFlowerImagesKey, JSON.stringify(flowerImageUrls.filter((image) => !image.startsWith('blob:'))));
+    localStorage.setItem(localFlowerLinkKey, flowerLink);
+  } catch {
+    // The shared server remains the source of truth when storage is unavailable.
+  }
+}
+
+async function deleteFlowerImage(src, button) {
+  button.disabled = true;
+  const nextImages = flowerImageUrls.filter((image) => image !== src);
+  try {
+    if (await ensureSharedServer() && src.startsWith('/uploads/flowers/')) {
+      const response = await fetch('/api/remove-flower', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: src }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The flower photo could not be deleted.');
+      setFlowerContent(result.flowerImages || nextImages, flowerLink);
+    } else {
+      if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+      setFlowerContent(nextImages, flowerLink);
+    }
+    setFlowerStatus('The flower photo was deleted.');
+  } catch (error) {
+    console.error('Flower photo delete failed:', error);
+    setFlowerStatus(error.message || 'The flower photo could not be deleted. Please try again.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteFlowerLink(button) {
+  button.disabled = true;
+  try {
+    if (await ensureSharedServer()) {
+      const response = await fetch('/api/flower-link', { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The flower link could not be deleted.');
+      setFlowerContent(flowerImageUrls, result.flowerLink || '');
+    } else {
+      setFlowerContent(flowerImageUrls, '');
+    }
+    setFlowerStatus('The flower design link was deleted.');
+  } catch (error) {
+    console.error('Flower link delete failed:', error);
+    setFlowerStatus(error.message || 'The flower link could not be deleted. Please try again.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function loadLocalCommunityContent() {
+  try {
+    notesState = normalizeNotes(JSON.parse(localStorage.getItem(localNotesKey) || '[]'));
+    flowerImageUrls = JSON.parse(localStorage.getItem(localFlowerImagesKey) || '[]');
+    flowerLink = localStorage.getItem(localFlowerLinkKey) || '';
+  } catch {
+    notesState = [];
+    flowerImageUrls = [];
+    flowerLink = '';
+  }
+  renderNotes();
+  setFlowerContent(flowerImageUrls, flowerLink);
+}
+
 function updateTimeDisplay() {
   const currentTime = formatTime(loveSong.currentTime || 0);
   const durationTime = formatTime(loveSong.duration || 0);
@@ -553,9 +950,16 @@ function syncProgressBar() {
 }
 
 function getAudioType(path) {
-  if (/\.mp3$/i.test(path)) return 'audio/mpeg';
-  if (/\.wav$/i.test(path)) return 'audio/wav';
-  return '';
+  const cleanPath = String(path).split(/[?#]/, 1)[0];
+  const extension = cleanPath.split('.').pop().toLowerCase();
+  const mimeTypes = {
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+  };
+  return mimeTypes[extension] || '';
 }
 
 function loadTrack(index) {
@@ -565,11 +969,11 @@ function loadTrack(index) {
 
   if (audioSource) {
     audioSource.src = track.src;
-    audioSource.type = getAudioType(track.src);
+    audioSource.type = track.type || getAudioType(track.src);
   }
 
   loveSong.load();
-  musicTitle.textContent = 'Play to hear it';
+  musicTitle.textContent = track.title || 'Play to hear it';
   updateTrackButtons();
 
   if (shouldContinue) {
@@ -603,6 +1007,192 @@ function toggleAudio() {
   }
 }
 
+async function importMusicFile(file) {
+  if (!file) return;
+
+  const fileType = getAudioType(file.name);
+  if (!fileType) {
+    setMusicImportStatus('Choose an MP3, WAV, OGG, M4A, or AAC audio file.', 'error');
+    musicUploadInput.value = '';
+    return;
+  }
+
+  if (file.size === 0) {
+    setMusicImportStatus('That audio file is empty.', 'error');
+    musicUploadInput.value = '';
+    return;
+  }
+
+  const maxFileSize = 32 * 1024 * 1024;
+  if (file.size > maxFileSize) {
+    setMusicImportStatus('That file is too large. The limit is 32 MB.', 'error');
+    musicUploadInput.value = '';
+    return;
+  }
+
+  importMusicBtn.disabled = true;
+  setMusicImportStatus('Importing music…');
+
+  try {
+    const sharedServerAvailable = await ensureSharedServer();
+
+    if (sharedServerAvailable) {
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch('/api/upload/music', { method: 'POST', body: form });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.track) {
+        throw new Error(result.error || 'The music could not be uploaded.');
+      }
+
+      setServerMusicTracks(result.musicTracks || [...serverMusicTracks, result.track]);
+      currentTrackIndex = trackList.findIndex((track) => track.src === result.track.src);
+      loadTrack(currentTrackIndex);
+      setMusicImportStatus(`Added “${result.track.title}” to the shared playlist.`);
+    } else {
+      const localTrack = {
+        title: file.name.replace(/\.[^.]+$/, '') || file.name,
+        src: URL.createObjectURL(file),
+        type: fileType,
+        localOnly: true,
+      };
+      trackList.push(localTrack);
+      currentTrackIndex = trackList.length - 1;
+      loadTrack(currentTrackIndex);
+      setMusicImportStatus('Added for this visit only. The Flask server is needed to share it by link.', 'local');
+    }
+  } catch (error) {
+    console.error('Music import failed:', error);
+    setMusicImportStatus(error.message || 'Music import failed. Please try again.', 'error');
+  } finally {
+    importMusicBtn.disabled = false;
+    musicUploadInput.value = '';
+  }
+}
+
+notesForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = noteTextInput.value.trim();
+  if (!text) {
+    setNotesStatus('Write a note before posting.', 'error');
+    return;
+  }
+  if (text.length > 500) {
+    setNotesStatus('Notes can be up to 500 characters.', 'error');
+    return;
+  }
+
+  postNoteBtn.disabled = true;
+  setNotesStatus('Posting your note…');
+  try {
+    if (await ensureSharedServer()) {
+      const response = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The note could not be posted.');
+      setNotesState(result.notes || [...notesState, result.note]);
+      setNotesStatus('Your note has been shared.');
+    } else {
+      const id = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+      setNotesState([...notesState, { id, text, createdAt: new Date().toISOString() }]);
+      setNotesStatus('Saved on this device only. The Flask server is needed to share notes by link.', 'local');
+    }
+    notesForm.reset();
+  } catch (error) {
+    console.error('Note post failed:', error);
+    setNotesStatus(error.message || 'The note could not be posted. Please try again.', 'error');
+  } finally {
+    postNoteBtn.disabled = false;
+  }
+});
+
+flowerLinkForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const normalizedLink = normalizeCanvaLink(flowerLinkInput.value);
+  if (!normalizedLink) {
+    setFlowerStatus('Paste a valid HTTPS Canva share or embed link.', 'error');
+    return;
+  }
+
+  saveFlowerLinkBtn.disabled = true;
+  setFlowerStatus('Saving your flower link…');
+  try {
+    if (await ensureSharedServer()) {
+      const response = await fetch('/api/flower-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: normalizedLink }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The Canva link could not be saved.');
+      setFlowerContent(flowerImageUrls, result.flowerLink);
+      setFlowerStatus('Your Canva flowers are now shared.');
+    } else {
+      setFlowerContent(flowerImageUrls, normalizedLink);
+      setFlowerStatus('Saved on this device only. The Flask server is needed to share it by link.', 'local');
+    }
+  } catch (error) {
+    console.error('Flower link save failed:', error);
+    setFlowerStatus(error.message || 'The Canva link could not be saved. Please try again.', 'error');
+  } finally {
+    saveFlowerLinkBtn.disabled = false;
+  }
+});
+
+flowerUploadBtn.addEventListener('click', () => flowerUploadInput.click());
+flowerUploadInput.addEventListener('change', async (event) => {
+  const files = Array.from(event.target.files || []);
+  if (files.length === 0) return;
+
+  const allowedImage = /\.(jpe?g|png|webp|gif)$/i;
+  if (files.length > 10) {
+    setFlowerStatus('Choose up to 10 flower photos at a time.', 'error');
+    flowerUploadInput.value = '';
+    return;
+  }
+  if (files.some((file) => !allowedImage.test(file.name))) {
+    setFlowerStatus('Choose JPG, PNG, WEBP, or GIF flower photos.', 'error');
+    flowerUploadInput.value = '';
+    return;
+  }
+  if (files.some((file) => file.size === 0 || file.size > 10 * 1024 * 1024)) {
+    setFlowerStatus('Each flower photo must be between 1 byte and 10 MB.', 'error');
+    flowerUploadInput.value = '';
+    return;
+  }
+
+  flowerUploadBtn.disabled = true;
+  try {
+    if (await ensureSharedServer()) {
+      for (let index = 0; index < files.length; index += 1) {
+        setFlowerStatus(`Uploading flower photo ${index + 1} of ${files.length}…`);
+        const form = new FormData();
+        form.append('file', files[index]);
+        const response = await fetch('/api/upload/flower', { method: 'POST', body: form });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'A flower photo could not be uploaded.');
+        setFlowerContent(result.flowerImages || [...flowerImageUrls, result.image], flowerLink);
+      }
+      setFlowerStatus(`${files.length} flower photo${files.length === 1 ? '' : 's'} added to the shared display.`);
+    } else {
+      const localImages = files.map((file) => URL.createObjectURL(file));
+      setFlowerContent([...flowerImageUrls, ...localImages], flowerLink);
+      setFlowerStatus('Added for this visit only. The Flask server is needed to share them by link.', 'local');
+    }
+  } catch (error) {
+    console.error('Flower photo upload failed:', error);
+    setFlowerStatus(error.message || 'Flower photos could not be uploaded. Please try again.', 'error');
+  } finally {
+    flowerUploadBtn.disabled = false;
+    flowerUploadInput.value = '';
+  }
+});
+
 prevTrackBtn.addEventListener('click', () => {
   loadTrack(currentTrackIndex - 1);
 });
@@ -612,6 +1202,10 @@ nextTrackBtn.addEventListener('click', () => {
 });
 
 playPauseBtn.addEventListener('click', toggleAudio);
+importMusicBtn.addEventListener('click', () => musicUploadInput.click());
+musicUploadInput.addEventListener('change', (event) => {
+  importMusicFile(event.target.files && event.target.files[0]);
+});
 loveSong.volume = 0.9;
 loveSong.preload = 'metadata';
 loadTrack(currentTrackIndex);
@@ -668,24 +1262,10 @@ loveSong.addEventListener('error', () => {
   alert(`Audio could not be loaded: ${loveSong.currentSrc}. Please verify the music file is in the music folder and the path is correct.`);
 });
 
-function createConfetti(amount) {
-  for (let i = 0; i < amount; i++) {
-    const heart = document.createElement('div');
-    heart.className = 'confetti-heart';
-    heart.style.left = `${Math.random() * 80 + 10}%`;
-    heart.style.animationDuration = `${Math.random() * 1 + 1.2}s`;
-    heart.style.transform = `scale(${Math.random() * 0.8 + 0.7})`;
-    document.body.appendChild(heart);
+loadLocalCommunityContent();
 
-    setTimeout(() => heart.remove(), 2600);
-  }
-}
-
-revealBtn.addEventListener('click', openHiddenMessage);
-hiddenMessage.addEventListener('click', (event) => {
-  if (event.target === hiddenMessage) {
-    closeHiddenMessage();
-  }
+revealBtn.addEventListener('click', () => {
+  window.location.assign('/Gift/');
 });
 
 imageModalClose.addEventListener('click', closeModal);
@@ -716,7 +1296,7 @@ heroUploadInput.addEventListener('change', async (event) => {
       if (!res.ok) throw new Error('Hero upload failed');
       const j = await res.json();
       if (j && j.url) {
-        heroPhoto.src = j.url;
+        setHeroImage(j.url);
         saveHeroImage(j.url);
       }
     } catch (err) {
@@ -809,6 +1389,21 @@ function readFileAsDataUrl(file) {
       if (res.ok) {
         serverAvailable = true;
         const json = await res.json();
+        // Apply the hero image as soon as server state arrives. Gallery sync can
+        // involve large files, so it must not delay restoring the main photo.
+        if (json && json.heroImage) {
+          setHeroImage(json.heroImage);
+          saveHeroImage(json.heroImage);
+        }
+        if (json && Array.isArray(json.musicTracks)) {
+          setServerMusicTracks(json.musicTracks);
+        }
+        if (json && Array.isArray(json.notes)) {
+          setNotesState(json.notes);
+        }
+        if (json && (Array.isArray(json.flowerImages) || Object.prototype.hasOwnProperty.call(json, 'flowerLink'))) {
+          setFlowerContent(json.flowerImages || [], json.flowerLink || '');
+        }
         const norm = { 0: [], 1: [], 2: [] };
         if (json && json.galleryState) {
           // normalize keys (server may return string keys)
@@ -825,15 +1420,12 @@ function readFileAsDataUrl(file) {
         const latestServerState = (await fetchServerGalleryState()) || norm;
         galleryState = applyDeletionFilter(mergeGalleryState(latestServerState, localSaved));
 
-        if (json && json.heroImage) {
-          heroPhoto.src = json.heroImage;
-          saveHeroImage(json.heroImage);
-        } else {
+        if (!json || !json.heroImage) {
           const localHero = localStorage.getItem(savedHeroImageKey);
           if (localHero) {
             const syncedHero = await syncLocalHeroToServer(localHero);
             if (syncedHero) {
-              heroPhoto.src = syncedHero;
+              setHeroImage(syncedHero);
             }
           }
         }
@@ -857,6 +1449,19 @@ function readFileAsDataUrl(file) {
           const r = await fetch('/api/state', { cache: 'no-store' });
           if (!r.ok) return;
           const s = await r.json();
+          if (s && Array.isArray(s.musicTracks)) {
+            setServerMusicTracks(s.musicTracks);
+          }
+          if (s && Array.isArray(s.notes) && JSON.stringify(normalizeNotes(s.notes)) !== JSON.stringify(notesState)) {
+            setNotesState(s.notes);
+          }
+          if (s && (Array.isArray(s.flowerImages) || Object.prototype.hasOwnProperty.call(s, 'flowerLink'))) {
+            const nextFlowerImages = Array.isArray(s.flowerImages) ? s.flowerImages : [];
+            const nextFlowerLink = normalizeCanvaLink(s.flowerLink || '');
+            if (JSON.stringify(nextFlowerImages) !== JSON.stringify(flowerImageUrls) || nextFlowerLink !== flowerLink) {
+              setFlowerContent(nextFlowerImages, nextFlowerLink);
+            }
+          }
           if (s && s.galleryState) {
             const norm2 = { 0: [], 1: [], 2: [] };
             for (const k in s.galleryState) {
@@ -893,16 +1498,6 @@ window.addEventListener('load', () => {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, 0);
-});
-
-menuToggle.addEventListener('click', toggleMenu);
-
-document.addEventListener('scroll', () => {
-  if (window.scrollY > 20) {
-    topbar.classList.add('scrolled');
-  } else {
-    topbar.classList.remove('scrolled');
-  }
 });
 
 const heartCursor = document.createElement('div');
