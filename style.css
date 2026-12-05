@@ -2507,7 +2507,8 @@ main {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
+  object-fit: contain;
+  background: rgba(255, 250, 253, 0.72);
 }
 
 .flower-embed-card {

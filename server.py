@@ -436,6 +436,89 @@ def upload_music():
     return jsonify({'ok': True, 'track': track, 'musicTracks': STATE['musicTracks']})
 
 
+@app.route('/api/music-upload-url', methods=['POST'])
+def create_music_upload_url():
+    if not SUPABASE_ENABLED:
+        return jsonify({
+            'error': 'Direct music uploads require Supabase.',
+            'localFallback': True,
+        }), 501
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Choose an audio file to upload.'}), 400
+
+    filename = secure_filename(data.get('filename') or '')
+    extension = os.path.splitext(filename)[1].lower()
+    if not filename or extension not in ALLOWED_MUSIC_EXTENSIONS:
+        return jsonify({'error': 'Choose an MP3, WAV, OGG, M4A, or AAC audio file.'}), 400
+
+    file_size = data.get('size')
+    if isinstance(file_size, bool) or not isinstance(file_size, int) or not 0 < file_size <= 32 * 1024 * 1024:
+        return jsonify({'error': 'Music files must be between 1 byte and 32 MB.'}), 413
+
+    object_path = f'music/{uuid.uuid4().hex}-{filename}'
+    encoded_path = quote(object_path, safe='/')
+    signed = supabase_request(
+        f'/storage/v1/object/upload/sign/{SUPABASE_BUCKET}/{encoded_path}',
+        method='POST',
+        payload={},
+    )
+    signed_path = signed.get('url') if isinstance(signed, dict) else None
+    if not isinstance(signed_path, str) or not signed_path:
+        raise SupabaseUnavailable('Supabase did not return a signed upload URL.')
+
+    signed_path = signed_path.lstrip('/')
+    if not signed_path.startswith('object/upload/sign/'):
+        raise SupabaseUnavailable('Supabase returned an invalid signed upload URL.')
+
+    return jsonify({
+        'signedUrl': f'{SUPABASE_URL}/storage/v1/{signed_path}',
+        'path': object_path,
+        'title': os.path.splitext(filename)[0].replace('_', ' ')[:120],
+    })
+
+
+@app.route('/api/music-upload-complete', methods=['POST'])
+def complete_music_upload():
+    if not SUPABASE_ENABLED:
+        return jsonify({'error': 'Shared music storage is unavailable.'}), 503
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'The uploaded music details are missing.'}), 400
+
+    object_path = data.get('path')
+    if not isinstance(object_path, str) or not object_path.startswith('music/'):
+        return jsonify({'error': 'The uploaded music path is invalid.'}), 400
+
+    filename = object_path[len('music/'):]
+    if (
+        not filename
+        or filename != os.path.basename(filename)
+        or not re.fullmatch(r'[0-9a-f]{32}-[A-Za-z0-9_.-]+', filename)
+    ):
+        return jsonify({'error': 'The uploaded music path is invalid.'}), 400
+
+    extension = os.path.splitext(filename)[1].lower()
+    if extension not in ALLOWED_MUSIC_EXTENSIONS:
+        return jsonify({'error': 'Choose an MP3, WAV, OGG, M4A, or AAC audio file.'}), 400
+
+    title = data.get('title')
+    if not isinstance(title, str) or not title.strip():
+        title = os.path.splitext(filename[33:])[0].replace('_', ' ')
+    track = {
+        'title': ' '.join(title.split())[:120],
+        'src': f'{SUPABASE_STORAGE_PUBLIC_PREFIX}{quote(object_path, safe="/")}',
+    }
+    music_tracks = STATE.setdefault('musicTracks', [])
+    if not any(saved.get('src') == track['src'] for saved in music_tracks if isinstance(saved, dict)):
+        music_tracks.append(track)
+        save_state()
+
+    return jsonify({'ok': True, 'track': track, 'musicTracks': music_tracks})
+
+
 @app.route('/api/notes', methods=['POST'])
 def add_note():
     data = request.get_json(silent=True)

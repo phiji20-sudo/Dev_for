@@ -805,9 +805,36 @@ function normalizeCanvaLink(value) {
   }
 }
 
+function isSupabaseFlowerImage(image) {
+  if (typeof image !== 'string') return false;
+
+  try {
+    const url = new URL(image);
+    const storagePath = '/storage/v1/object/public/site-assets/flowers/';
+    const objectName = url.pathname.startsWith(storagePath)
+      ? url.pathname.slice(storagePath.length)
+      : '';
+    return url.protocol === 'https:'
+      && url.hostname.endsWith('.supabase.co')
+      && objectName.length > 0
+      && !objectName.includes('/')
+      && /\.(jpe?g|png|webp|gif)$/i.test(objectName);
+  } catch {
+    return false;
+  }
+}
+
+function isFlowerImageUrl(image) {
+  return typeof image === 'string'
+    && (image.startsWith('/uploads/flowers/')
+      || image.startsWith('data:')
+      || image.startsWith('blob:')
+      || isSupabaseFlowerImage(image));
+}
+
 function setFlowerContent(images, link) {
   flowerImageUrls = Array.isArray(images)
-    ? images.filter((image) => typeof image === 'string' && (image.startsWith('/uploads/flowers/') || image.startsWith('data:') || image.startsWith('blob:')))
+    ? images.filter(isFlowerImageUrl)
     : [];
   flowerLink = normalizeCanvaLink(link);
   flowerDisplay.replaceChildren();
@@ -881,7 +908,7 @@ async function deleteFlowerImage(src, button) {
   button.disabled = true;
   const nextImages = flowerImageUrls.filter((image) => image !== src);
   try {
-    if (await ensureSharedServer() && src.startsWith('/uploads/flowers/')) {
+    if (await ensureSharedServer() && (src.startsWith('/uploads/flowers/') || isSupabaseFlowerImage(src))) {
       const response = await fetch('/api/remove-flower', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1037,12 +1064,46 @@ async function importMusicFile(file) {
     const sharedServerAvailable = await ensureSharedServer();
 
     if (sharedServerAvailable) {
-      const form = new FormData();
-      form.append('file', file);
-      const response = await fetch('/api/upload/music', { method: 'POST', body: form });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.track) {
-        throw new Error(result.error || 'The music could not be uploaded.');
+      const signResponse = await fetch('/api/music-upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: file.name, size: file.size }),
+      });
+      const upload = await signResponse.json().catch(() => ({}));
+      let result;
+
+      if (signResponse.status === 501 && upload.localFallback) {
+        const form = new FormData();
+        form.append('file', file);
+        const response = await fetch('/api/upload/music', { method: 'POST', body: form });
+        result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.track) {
+          throw new Error(result.error || 'The music could not be uploaded.');
+        }
+      } else {
+        if (!signResponse.ok || !upload.signedUrl || !upload.path) {
+          throw new Error(upload.error || 'Could not prepare the music upload.');
+        }
+
+        const storageResponse = await fetch(upload.signedUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': fileType },
+          body: file,
+        });
+        const storageResult = await storageResponse.json().catch(() => ({}));
+        if (!storageResponse.ok) {
+          throw new Error(storageResult.message || storageResult.error || 'Supabase Storage could not save the music file.');
+        }
+
+        const completeResponse = await fetch('/api/music-upload-complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: upload.path, title: upload.title }),
+        });
+        result = await completeResponse.json().catch(() => ({}));
+        if (!completeResponse.ok || !result.track) {
+          throw new Error(result.error || 'The music was uploaded but could not be added to the shared playlist.');
+        }
       }
 
       setServerMusicTracks(result.musicTracks || [...serverMusicTracks, result.track]);
